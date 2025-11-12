@@ -17,7 +17,7 @@ type R = generic ref;
 function print_array( R a[];
                       function ( R element ) print )
 {
-    foreach var R e in a do
+    foreach readonly var R e in a do
         print( e );
     enddo
 }

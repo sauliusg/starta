@@ -6,6 +6,6 @@ var y: array of int;
 
 readonly z = x;
 
-y = z;
+y = z; // ERROR, cannot assign readonly content to variable 'y'
 
 var t = z;

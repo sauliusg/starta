@@ -24,7 +24,7 @@ m := n; // ERROR;
 
 nn := mm; // OK
 
-nn[0] = mm[0]; // OK
+nn[0] = mm[0]; // ERROR, can not assign readonly content
 
 nn[0] := mm[0]; // OK
 

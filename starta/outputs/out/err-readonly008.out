@@ -1,0 +1,8 @@
+./sl: inputs/err-readonly008.snl(10,6): ERROR, can not assign readonly content to variable 'v'
+v = r; // ERROR, can not assign readonly content to variable 'v'
+     ^
+./sl: inputs/err-readonly008.snl(11,6): ERROR, can not assign to the readonly variable 'r'
+r = v; // ERROR, cannot assign to the readonly variable 'r'
+     ^
+./sl: 2 error(s) detected
+

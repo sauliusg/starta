@@ -2986,7 +2986,8 @@ static void compiler_compile_ldi( COMPILER *cc, cexception_t *ex )
     }
 }
 
-static void compiler_compile_sti( COMPILER *cc, cexception_t *ex )
+static void compiler_compile_sti_for_assign_or_init( COMPILER *cc, int is_init,
+                                                     cexception_t *ex )
 {
     cexception_t inner;
     ENODE *expr = NULL;
@@ -3038,7 +3039,9 @@ static void compiler_compile_sti( COMPILER *cc, cexception_t *ex )
 		if( enode_has_flags( lval, EF_IS_READONLY )) {
 		    yyerrorf( "can not assign to a readonly component" );
 		} else {
-		    yyerrorf( "can not assign readonly content" );
+                    if( !is_init ) {
+                        yyerrorf( "can not assign readonly content" );
+                    }
 		}
 	    }
 
@@ -3079,6 +3082,11 @@ static void compiler_compile_sti( COMPILER *cc, cexception_t *ex )
     delete_enode( top1 );
     delete_enode( top2 );
     delete_typetab( generic_types );
+}
+
+static void compiler_compile_sti( COMPILER *cc, cexception_t *ex )
+{
+    compiler_compile_sti_for_assign_or_init( cc, /*is_init =*/ 0, ex);
 }
 
 static void compiler_make_stack_top_element_type( COMPILER *cc )
@@ -13619,7 +13627,8 @@ closure_initialisation
                 cexception_reraise( inner, px );
             }
             compiler_compile_swap( compiler, px );
-            compiler_compile_sti( compiler, px );
+            compiler_compile_sti_for_assign_or_init( compiler, /*is_init =*/1,
+                                                     px );
         }
     }
     delete_dnode( var_list );
@@ -16549,7 +16558,7 @@ operator_header
                   dnode_set_flags( funct, DF_BYTECODE );
 	      if( $1 & DF_INLINE )
 	          dnode_set_flags( funct, DF_INLINE );
-              compiler_set_function_arguments_readonly( dnode_type( funct ));
+              // compiler_set_function_arguments_readonly( dnode_type( funct ));
 	  }
 	  cexception_catch {
 	      delete_dnode( arguments );

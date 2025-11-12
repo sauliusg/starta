@@ -1,0 +1,5 @@
+./sl: inputs/readonly010.snl(9,6): ERROR, can not assign readonly content to variable 'y'
+y = z; // ERROR, cannot assign readonly content to variable 'y'
+     ^
+./sl: 1 error(s) detected
+

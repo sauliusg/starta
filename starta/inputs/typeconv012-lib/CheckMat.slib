@@ -25,7 +25,7 @@ function is_rectangular( m : array [][] of type T ): bool
             }
         }
     } else {
-        foreach var e in m {
+        foreach readonly e in m {
             if( e ) { return false }
         }
     }
@@ -39,7 +39,7 @@ function is_square( m : array [][] of type T ): bool
     if( !m ) { return true }
     if( (length = llength(m)) == 0L ) { return true }
 
-    foreach var line in m {
+    foreach readonly var line in m {
         if( length != llength(line) ) {
             return false;
         }

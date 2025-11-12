@@ -20,7 +20,7 @@ function a( k: int; y1, y2, y3, y4, y5 : function()->(int) ): int
     local {
         k: int = k;
         b: function()->(int) = null;
-        y1, y2, y3, y4: function()->(int) = y1, y2, y3, y4;
+        readonly y1, y2, y3, y4: function()->(int) = y1, y2, y3, y4;
     }
     {
         if( b ) {
