@@ -101,12 +101,21 @@ ENODE *enode_make_type_to_addressof( ENODE *enode, cexception_t *ex )
     return enode;
 }
 
-ENODE *enode_replace_type( ENODE *enode, TNODE *replacement )
+ENODE *enode_insert_replacement_type( ENODE *enode,
+                                      TNODE *volatile *replacement )
 {
     assert( enode );
     delete_tnode( enode->value.expr_type );
-    enode->value.expr_type = replacement;
+    enode->value.expr_type = *replacement;
+    *replacement = NULL;
     return enode;
+}
+
+ENODE *enode_replace_type( ENODE *enode, TNODE *replacement )
+{
+    assert( enode );
+    share_tnode( replacement );
+    return enode_insert_replacement_type( enode, &replacement );
 }
 
 TNODE *enode_type( ENODE *enode )

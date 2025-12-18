@@ -3164,7 +3164,7 @@ static void compiler_compile_unop( COMPILER *cc,
             if( cc->e_stack && enode_type( cc->e_stack ) &&
                 tnode_kind(enode_type( cc->e_stack )) == TK_ADDRESSOF ) {
                 //printf( ">>>> dereferencing address.\n" );
-                enode_replace_type( cc->e_stack, share_tnode( expr_type ));
+                enode_replace_type( cc->e_stack, expr_type );
                 compiler_make_stack_top_element_type( cc );
                 compiler_make_stack_top_addressof( cc, ex );
                 //printf( ">>>> type kind before dereferencing: %s\n", tnode_kind_name(enode_type( cc->e_stack )) );
@@ -3952,7 +3952,7 @@ static void compiler_compile_alloc( COMPILER *cc,
                                                        top_expr_type,
                                                        generic_types, msg,
                                                        sizeof(msg), &inner )) {
-                enode_replace_type( cc->e_stack, share_tnode(*alloc_type) );
+                enode_insert_replacement_type( cc->e_stack, alloc_type );
             }
         } else {
             ssize_t alloc_size = tnode_size( *alloc_type );
@@ -4357,8 +4357,7 @@ static DNODE* compiler_make_stack_top_field_type( COMPILER *cc,
 		yyerrorf( "this type has no field named '%s'", field_name );
 	    }
 	} else {
-	    enode_replace_type( cc->e_stack,
-                                share_tnode( dnode_type( field )));
+	    enode_replace_type( cc->e_stack, dnode_type( field ));
             if( field && dnode_has_flags( field, DF_IS_READONLY )) {
                 enode_set_flags( cc->e_stack, EF_IS_READONLY );
             }
@@ -15032,9 +15031,9 @@ arithmetic_expression
       if( top && top_type &&
           tnode_is_reference( top_type ) &&
           !tnode_is_non_null_reference( top_type )) {
-          TNODE *converted = copy_unnamed_tnode( top_type, px );
+          TNODE *volatile converted = copy_unnamed_tnode( top_type, px );
           tnode_set_flags( converted, TF_NON_NULL );
-          enode_replace_type( top, converted );
+          enode_insert_replacement_type( top, &converted );
           /* top_type no longer valid here! */
           compiler_emit( compiler, px, "\tc\n", CHECKREF );
       }
