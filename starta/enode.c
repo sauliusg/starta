@@ -378,6 +378,7 @@ void enode_append_element_type( ENODE *enode, TNODE *volatile *element_type )
     } else {
         if (!enode->value.expr_type) {
             enode->value.expr_type = *element_type;
+            *element_type = NULL;
         } else {
 	    tnode_append_element_type (enode->value.expr_type, element_type);
         }
