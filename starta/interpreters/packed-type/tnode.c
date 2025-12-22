@@ -1188,6 +1188,7 @@ TNODE *new_tnode_implementation( TNODE *generic_tnode,
 
 TNODE *tnode_append( TNODE *head, TNODE *volatile *tail )
 {
+    assert( head );
     assert( tail );
     head->next = *tail;
     *tail = NULL;
