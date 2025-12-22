@@ -11077,7 +11077,8 @@ var_type_description
     { $$ = new_tnode_array_snail( NULL, compiler->typetab, px ); }
   | type_identifier dimension_list
     {
-        $$ = tnode_append_element_type( $2, $1 );
+        tnode_append_element_type_NEW ($2, &$1);
+        $$ = $2 ? $2 : $1;
     }
   ;
 
@@ -11224,12 +11225,13 @@ delimited_type_description
 
   | _LIKE var_type_description
     {
-        TNODE *shared_var_type = share_tnode( $2 );
+        TNODE *shared_var_type = share_tnode ($2);
+        TNODE *shared_element_type = share_tnode (tnode_element_type ($2));
 	assert( compiler->current_type );
         assert( $2 );
         tnode_insert_base_type( compiler->current_type, &shared_var_type );
-        tnode_insert_element_type( compiler->current_type,
-                                   share_tnode( tnode_element_type( $2 )));
+        tnode_insert_element_type_NEW (compiler->current_type,
+                                       &shared_element_type);
         if( tnode_is_reference( $2 )) {
             tnode_set_flags( compiler->current_type, TF_IS_REF );
         }
@@ -11284,7 +11286,10 @@ delimited_type_description
     { $$ = new_tnode_array_snail( $3, compiler->typetab, px ); }
 
   | _ARRAY dimension_list _OF delimited_type_description
-    { $$ = tnode_append_element_type( $2, $4 ); }
+    {
+        tnode_append_element_type_NEW ($2, &$4);
+        $$ = $2 ? $2 : $4;
+    }
 
   | _TYPE __IDENTIFIER
     {
@@ -11492,7 +11497,10 @@ undelimited_type_description
     { $$ = new_tnode_array_snail( $3, compiler->typetab, px ); }
 
   | _ARRAY dimension_list _OF undelimited_or_structure_description
-    { $$ = tnode_append_element_type( $2, $4 ); }
+    {
+        tnode_append_element_type_NEW ($2, &$4);
+        $$ = $2 ? $2 : $4;
+    }
 
   | type_identifier _OF undelimited_or_structure_description
     {
@@ -11507,7 +11515,7 @@ undelimited_type_description
           delete_tnode( composite );
           cexception_reraise( inner, px );
       }
-      tnode_insert_element_type( $$, $3 );
+      tnode_insert_element_type_NEW ($$, &$3);
       $1 = $3 = NULL;
     }
 
@@ -11906,7 +11914,8 @@ dimension_list
   | dimension_list '[' ']'
     {
       TNODE *array_type = new_tnode_array_snail( NULL, compiler->typetab, px );
-      $$ = tnode_append_element_type( $1, array_type );
+      tnode_append_element_type_NEW ($1, &array_type);
+      $$ = $1 ? $1 : array_type;
     }
   ;
 
@@ -14654,8 +14663,7 @@ struct_expression
              composite = new_tnode_derived( &type_identifier_tnode, &inner );
 
              tnode_set_kind( composite, TK_COMPOSITE );
-             tnode_insert_element_type( composite, $4 );
-             $4 = NULL;
+             tnode_insert_element_type_NEW( composite, &$4 );
 
              compiler_compile_alloc( compiler, &composite, &inner );
              compiler_push_initialised_ref_tables( compiler, &inner );
@@ -14704,8 +14712,7 @@ struct_expression
              composite = new_tnode_derived( &type_identifier_tnode, &inner );
 
              tnode_set_kind( composite, TK_COMPOSITE );
-             tnode_insert_element_type( composite, $4 );
-             $4 = NULL;
+             tnode_insert_element_type_NEW( composite, &$4 );
 
              compiler_compile_alloc( compiler, &composite, &inner );
              compiler_push_initialised_ref_tables( compiler, &inner );
@@ -14755,8 +14762,7 @@ struct_expression
              composite = new_tnode_derived( &type_identifier_tnode, &inner );
 
              tnode_set_kind( composite, TK_COMPOSITE );
-             tnode_insert_element_type( composite, $3 );
-             $3 = NULL;
+             tnode_insert_element_type_NEW( composite, &$3 );
 
              compiler_compile_alloc( compiler, &composite, &inner );
              compiler_push_initialised_ref_tables( compiler, &inner );
@@ -16650,7 +16656,7 @@ field_designator
             cexception_reraise( inner, px );
         }
         tnode_set_kind( composite, TK_COMPOSITE );
-        tnode_insert_element_type( composite, $4 );
+        tnode_insert_element_type_NEW( composite, &$4 );
         
 	$$ = compiler_lookup_tnode_field( compiler, composite, ident );
         dispose_tnode( &composite );

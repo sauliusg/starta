@@ -1175,7 +1175,8 @@ DNODE *dnode_append_type( DNODE *dnode, TNODE *tnode )
     true_tnode = tnode;
 #endif
 
-    dnode->tnode = tnode_append_element_type( dnode->tnode, true_tnode );
+    tnode_append_element_type_NEW (dnode->tnode, &true_tnode);
+    dnode->tnode = dnode->tnode ? dnode->tnode : true_tnode;
     return dnode;
 }
 
