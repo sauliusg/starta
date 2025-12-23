@@ -1155,7 +1155,6 @@ TNODE *new_tnode_implementation( TNODE *generic_tnode,
                 share_dnode( generic_tnode->fields );
             composite_type->base_type = share_tnode( generic_tnode );
             tnode_insert_element_type( composite_type, &element_tnode );
-            //printf( ">>> element type name is '%s'\n", tnode_name(element_tnode) );
             return composite_type;
 	}
 	cexception_catch {
