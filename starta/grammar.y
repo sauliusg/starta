@@ -3164,7 +3164,7 @@ static void compiler_compile_unop( COMPILER *cc,
             if( cc->e_stack && enode_type( cc->e_stack ) &&
                 tnode_kind(enode_type( cc->e_stack )) == TK_ADDRESSOF ) {
                 //printf( ">>>> dereferencing address.\n" );
-                enode_replace_type( cc->e_stack, share_tnode( expr_type ));
+                enode_replace_type( cc->e_stack, expr_type );
                 compiler_make_stack_top_element_type( cc );
                 compiler_make_stack_top_addressof( cc, ex );
                 //printf( ">>>> type kind before dereferencing: %s\n", tnode_kind_name(enode_type( cc->e_stack )) );
@@ -3952,7 +3952,7 @@ static void compiler_compile_alloc( COMPILER *cc,
                                                        top_expr_type,
                                                        generic_types, msg,
                                                        sizeof(msg), &inner )) {
-                enode_replace_type( cc->e_stack, share_tnode(*alloc_type) );
+                enode_insert_replacement_type( cc->e_stack, alloc_type );
             }
         } else {
             ssize_t alloc_size = tnode_size( *alloc_type );
@@ -4334,8 +4334,9 @@ static type_kind_t compiler_stack_top_type_kind( COMPILER *cc )
     }
 }
 
-static DNODE* compiler_make_stack_top_field_type( COMPILER *cc,
-					       char *field_name )
+static DNODE*
+compiler_share_dnode_making_stack_top_field_type (COMPILER *cc,
+                                                  char *field_name)
 {
     if( cc->e_stack ) {
 	TNODE *struct_type = enode_type( cc->e_stack );
@@ -4348,6 +4349,8 @@ static DNODE* compiler_make_stack_top_field_type( COMPILER *cc,
 	field = struct_type ? 
 	    tnode_lookup_field( struct_type, field_name ) : NULL;
 
+        share_dnode (field);
+        
 	if( !field ) {
 	    char *type_name = struct_type ? tnode_name( struct_type ) : NULL;
 	    if( type_name ) {
@@ -4357,8 +4360,7 @@ static DNODE* compiler_make_stack_top_field_type( COMPILER *cc,
 		yyerrorf( "this type has no field named '%s'", field_name );
 	    }
 	} else {
-	    enode_replace_type( cc->e_stack,
-                                share_tnode( dnode_type( field )));
+	    enode_replace_type( cc->e_stack, dnode_type( field ));
             if( field && dnode_has_flags( field, DF_IS_READONLY )) {
                 enode_set_flags( cc->e_stack, EF_IS_READONLY );
             }
@@ -11078,7 +11080,8 @@ var_type_description
     { $$ = new_tnode_array_snail( NULL, compiler->typetab, px ); }
   | type_identifier dimension_list
     {
-        $$ = tnode_append_element_type( $2, $1 );
+        tnode_append_element_type ($2, &$1);
+        $$ = $2 ? $2 : $1;
     }
   ;
 
@@ -11225,12 +11228,13 @@ delimited_type_description
 
   | _LIKE var_type_description
     {
-        TNODE *shared_var_type = share_tnode( $2 );
+        TNODE *shared_var_type = share_tnode ($2);
+        TNODE *shared_element_type = share_tnode (tnode_element_type ($2));
 	assert( compiler->current_type );
         assert( $2 );
         tnode_insert_base_type( compiler->current_type, &shared_var_type );
-        tnode_insert_element_type( compiler->current_type,
-                                   share_tnode( tnode_element_type( $2 )));
+        tnode_insert_element_type (compiler->current_type,
+                                   &shared_element_type);
         if( tnode_is_reference( $2 )) {
             tnode_set_flags( compiler->current_type, TF_IS_REF );
         }
@@ -11285,7 +11289,10 @@ delimited_type_description
     { $$ = new_tnode_array_snail( $3, compiler->typetab, px ); }
 
   | _ARRAY dimension_list _OF delimited_type_description
-    { $$ = tnode_append_element_type( $2, $4 ); }
+    {
+        tnode_append_element_type ($2, &$4);
+        $$ = $2 ? $2 : $4;
+    }
 
   | _TYPE __IDENTIFIER
     {
@@ -11493,7 +11500,10 @@ undelimited_type_description
     { $$ = new_tnode_array_snail( $3, compiler->typetab, px ); }
 
   | _ARRAY dimension_list _OF undelimited_or_structure_description
-    { $$ = tnode_append_element_type( $2, $4 ); }
+    {
+        tnode_append_element_type ($2, &$4);
+        $$ = $2 ? $2 : $4;
+    }
 
   | type_identifier _OF undelimited_or_structure_description
     {
@@ -11508,7 +11518,7 @@ undelimited_type_description
           delete_tnode( composite );
           cexception_reraise( inner, px );
       }
-      tnode_insert_element_type( $$, $3 );
+      tnode_insert_element_type ($$, &$3);
       $1 = $3 = NULL;
     }
 
@@ -11907,7 +11917,8 @@ dimension_list
   | dimension_list '[' ']'
     {
       TNODE *array_type = new_tnode_array_snail( NULL, compiler->typetab, px );
-      $$ = tnode_append_element_type( $1, array_type );
+      tnode_append_element_type ($1, &array_type);
+      $$ = $1 ? $1 : array_type;
     }
   ;
 
@@ -14655,8 +14666,7 @@ struct_expression
              composite = new_tnode_derived( &type_identifier_tnode, &inner );
 
              tnode_set_kind( composite, TK_COMPOSITE );
-             tnode_insert_element_type( composite, $4 );
-             $4 = NULL;
+             tnode_insert_element_type( composite, &$4 );
 
              compiler_compile_alloc( compiler, &composite, &inner );
              compiler_push_initialised_ref_tables( compiler, &inner );
@@ -14705,8 +14715,7 @@ struct_expression
              composite = new_tnode_derived( &type_identifier_tnode, &inner );
 
              tnode_set_kind( composite, TK_COMPOSITE );
-             tnode_insert_element_type( composite, $4 );
-             $4 = NULL;
+             tnode_insert_element_type( composite, &$4 );
 
              compiler_compile_alloc( compiler, &composite, &inner );
              compiler_push_initialised_ref_tables( compiler, &inner );
@@ -14756,8 +14765,7 @@ struct_expression
              composite = new_tnode_derived( &type_identifier_tnode, &inner );
 
              tnode_set_kind( composite, TK_COMPOSITE );
-             tnode_insert_element_type( composite, $3 );
-             $3 = NULL;
+             tnode_insert_element_type( composite, &$3 );
 
              compiler_compile_alloc( compiler, &composite, &inner );
              compiler_push_initialised_ref_tables( compiler, &inner );
@@ -14810,7 +14818,7 @@ field_initialiser_separator
 field_initialiser
   : __IDENTIFIER
      {
-	 DNODE *field;
+	 DNODE *volatile field = NULL;
          TNODE *field_type;
 	 DNODE *volatile shared_field = NULL;
          char *volatile field_identifier =
@@ -14819,8 +14827,8 @@ field_initialiser
          cexception_t inner;
          cexception_guard( inner ) {
              compiler_compile_dup( compiler, &inner );
-             field = compiler_make_stack_top_field_type( compiler,
-                                                         field_identifier );
+             field = compiler_share_dnode_making_stack_top_field_type
+                 (compiler, field_identifier );
              field_type = field ? dnode_type( field ) : NULL;
              compiler_make_stack_top_addressof( compiler, &inner );
 
@@ -14841,9 +14849,11 @@ field_initialiser
          cexception_catch {
              freex( field_identifier );
              delete_dnode( shared_field );
+             delete_dnode( field );
              cexception_reraise( inner, px );
          }
          freex( field_identifier );
+         delete_dnode( field );
      }
     field_initialiser_separator expression
      {
@@ -15032,9 +15042,9 @@ arithmetic_expression
       if( top && top_type &&
           tnode_is_reference( top_type ) &&
           !tnode_is_non_null_reference( top_type )) {
-          TNODE *converted = copy_unnamed_tnode( top_type, px );
+          TNODE *volatile converted = copy_unnamed_tnode( top_type, px );
           tnode_set_flags( converted, TF_NON_NULL );
-          enode_replace_type( top, converted );
+          enode_insert_replacement_type( top, &converted );
           /* top_type no longer valid here! */
           compiler_emit( compiler, px, "\tc\n", CHECKREF );
       }
@@ -15487,7 +15497,7 @@ indexed_lvalue
 field_access
   : variable_access_identifier '.' __IDENTIFIER
       {
-       DNODE *field;
+       DNODE *volatile field = NULL;
        char *field_name = obtain_string_from_strpool( compiler->strpool, $3 );
 
        if( compiler_dnode_is_reference( compiler, $1 )) {
@@ -15495,7 +15505,8 @@ field_access
        } else {
            compiler_compile_load_variable_address( compiler, $1, px );
        }
-       field = compiler_make_stack_top_field_type( compiler, field_name );
+       field = compiler_share_dnode_making_stack_top_field_type
+           (compiler, field_name);
        compiler_make_stack_top_addressof( compiler, px );
        if( field && dnode_offset( field ) != 0 ) {
 	   ssize_t field_offset = dnode_offset( field );
@@ -15503,22 +15514,25 @@ field_access
        }
        freex( field_name );
        delete_dnode( $1 );
+       delete_dnode( field );
       }
   | lvalue '.' __IDENTIFIER
       {
-       DNODE *field;
+       DNODE *volatile field = NULL;
        char *field_name = obtain_string_from_strpool( compiler->strpool, $3 );
 
        if( compiler_stack_top_base_is_reference( compiler )) {
 	   compiler_compile_ldi( compiler, px );
        }
-       field = compiler_make_stack_top_field_type( compiler, field_name );
+       field = compiler_share_dnode_making_stack_top_field_type
+           (compiler, field_name);
        compiler_make_stack_top_addressof( compiler, px );
        if( field && dnode_offset( field ) != 0 ) {
 	   ssize_t field_offset = dnode_offset( field );
 	   compiler_emit( compiler, px, "\tce\n", OFFSET, &field_offset );
        }
        freex( field_name );
+       delete_dnode (field);
       }
   ;
 
@@ -16651,7 +16665,7 @@ field_designator
             cexception_reraise( inner, px );
         }
         tnode_set_kind( composite, TK_COMPOSITE );
-        tnode_insert_element_type( composite, $4 );
+        tnode_insert_element_type( composite, &$4 );
         
 	$$ = compiler_lookup_tnode_field( compiler, composite, ident );
         dispose_tnode( &composite );

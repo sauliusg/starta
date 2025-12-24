@@ -330,8 +330,12 @@ TNODE *tnode_first_interface( TNODE *class_tnode );
 TNODE *tnode_element_type( TNODE *tnode );
 TNODE *tnode_generic_type( TNODE *tnode );
 TNODE *tnode_concrete_type( TNODE *tnode );
-TNODE *tnode_insert_element_type( TNODE* tnode, TNODE *element_type );
-TNODE *tnode_append_element_type( TNODE* tnode, TNODE *element_type );
+
+void tnode_insert_element_type (TNODE *tnode,
+                                TNODE *volatile *element_type);
+
+void tnode_append_element_type (TNODE *tnode,
+                                TNODE *volatile *element_type);
 
 #if 0
 TNODE *tnode_insert_function_parameters( TNODE* tnode, DNODE *parameters );

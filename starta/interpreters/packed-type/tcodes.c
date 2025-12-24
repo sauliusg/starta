@@ -1285,6 +1285,10 @@ int APOP( INSTRUCTION_FN_ARGS )
             }
             // mark the popped value as no longer present in the old
             // array:
+            if(  flags & AF_HAS_REFS ) {
+                assert( element_size == REF_SIZE );
+                ((void**)array)[length - 1] = NULL;
+            }
             array[-1].length--;
             if( flags & AF_HAS_REFS ) {
                 assert( array[-1].nref > 0 );

@@ -1216,7 +1216,7 @@ int APOP( INSTRUCTION_FN_ARGS )
             REF_SIZE : sizeof(stackunion_t);
         nref = array[-1].nref;
 
-        /* We only pop values onto arrays, not to structures: */
+        /* We only pop values from arrays, not from structures: */
         if( length >= 0 && element_size > 0 ) {
             if( length == 0 ) {
                 interpret_raise_exception_with_bcalloc_message
@@ -1242,7 +1242,10 @@ int APOP( INSTRUCTION_FN_ARGS )
 
             // mark the popped value as no longer present in the old
             // array:
-            STACKCELL_ZERO_PTR( ((stackcell_t*)array)[length-1] );
+            if( nref > 0 ) {
+                assert( element_size == REF_SIZE );
+                ((void**)array)[length - 1] = NULL;
+            }
             array[-1].length--;
             if( flags & AF_HAS_REFS ) {
                 assert( array[-1].nref > 0 );

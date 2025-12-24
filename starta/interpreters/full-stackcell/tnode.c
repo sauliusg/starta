@@ -614,7 +614,7 @@ TNODE *new_tnode_derived_composite( TNODE *volatile *base,
     }
     delete_tnode( shared_base );
     tnode_set_kind( result_type, TK_COMPOSITE );
-    tnode_insert_element_type( result_type, *element_type );
+    tnode_insert_element_type( result_type, element_type );
     *element_type = NULL;
     return result_type;
 }
@@ -690,7 +690,7 @@ TNODE *new_tnode_array( TNODE *element_type,
     TNODE * volatile tnode = new_tnode( ex );
 
     tnode->params.kind = TK_ARRAY;
-    tnode_insert_element_type( tnode, element_type );
+    tnode_insert_element_type( tnode, &element_type );
     assert( tnode != base_type );
     tnode->base_type = base_type;
     tnode->flags |= TF_IS_REF;
@@ -1155,7 +1155,7 @@ TNODE *new_tnode_implementation( TNODE *generic_tnode,
             composite_type->fields =
                 share_dnode( generic_tnode->fields );
             composite_type->base_type = share_tnode( generic_tnode );
-            tnode_insert_element_type( composite_type, element_tnode );
+            tnode_insert_element_type( composite_type, &element_tnode );
             //printf( ">>> element type name is '%s'\n", tnode_name(element_tnode) );
             return composite_type;
 	}
@@ -2169,22 +2169,23 @@ tnode_set_size_and_field_offset( TNODE *tnode, DNODE *field )
     return tnode;
 }
 
-TNODE *tnode_insert_element_type( TNODE* tnode, TNODE *element_type )
+void tnode_insert_element_type (TNODE *tnode,
+                                TNODE *volatile *element_type)
 {
     DNODE *volatile cloned_fields = NULL;
     DNODE *volatile cloned_field = NULL;
 
     assert( tnode );
 
-    if( !element_type )
-	return tnode;
+    if( !*element_type )
+	return;
 
     assert( !tnode->element_type || 
 	    (tnode->params.kind == TK_COMPOSITE &&
 	     (tnode->element_type->params.kind == TK_PLACEHOLDER ||
               tnode->element_type->params.kind == TK_NOMINAL)));
 
-    if( tnode_kind( element_type ) != TK_PLACEHOLDER &&
+    if( tnode_kind( *element_type ) != TK_PLACEHOLDER &&
         tnode && tnode->params.kind == TK_COMPOSITE &&
         tnode->element_type &&
         (tnode->element_type->params.kind == TK_PLACEHOLDER ||
@@ -2204,7 +2205,7 @@ TNODE *tnode_insert_element_type( TNODE* tnode, TNODE *element_type )
                 TNODE *field_type = dnode_type( field );
                 cloned_field = clone_dnode( field, &inner );
                 if( field_type == tnode->element_type ) {
-                    dnode_replace_type( cloned_field, share_tnode( element_type ));
+                    dnode_replace_type( cloned_field, share_tnode( *element_type ));
 #if DEBUG_PRINT
                     fprintf( stderr, ">>> resetting field type for '%s'\n", dnode_name(field) );
 #endif
@@ -2230,39 +2231,41 @@ TNODE *tnode_insert_element_type( TNODE* tnode, TNODE *element_type )
 	delete_tnode( tnode->element_type );
     }
 
-    tnode->element_type = element_type;
+    tnode->element_type = *element_type;
 
-    if( element_type->params.kind == TK_GENERIC ||
-        tnode_has_generic_type( element_type )) {
+    if( (*element_type)->params.kind == TK_GENERIC ||
+        tnode_has_generic_type( *element_type )) {
         tnode_set_flags( tnode, TF_HAS_GENERICS );
     }
-    if( element_type->params.kind == TK_GENERIC ||
-        tnode_has_generic_field( element_type )) {
+    if( (*element_type)->params.kind == TK_GENERIC ||
+        tnode_has_generic_field( *element_type )) {
+        tnode_set_flags( tnode, TF_HAS_GENERIC_FIELD );
+    }
+
+    *element_type = NULL;
+    
+    return;
+}
+
+void tnode_append_element_type (TNODE *tnode,
+                                TNODE *volatile *element_type)
+{
+    if( !tnode ) {
+        return;
+    }
+
+    if( tnode_has_generic_type( *element_type )) {
+        tnode_set_flags( tnode, TF_HAS_GENERICS );
+    }
+    if( tnode_has_generic_field( *element_type )) {
         tnode_set_flags( tnode, TF_HAS_GENERIC_FIELD );
     }
     
-    return tnode;
-}
-
-TNODE *tnode_append_element_type( TNODE* tnode, TNODE *element_type )
-{
-    if( !tnode ) {
-        return element_type;
-    }
     if( !tnode->element_type ) {
 	tnode_insert_element_type( tnode, element_type );
     } else {
 	tnode_append_element_type( tnode->element_type, element_type );
     }
-
-    if( tnode_has_generic_type( element_type )) {
-        tnode_set_flags( tnode, TF_HAS_GENERICS );
-    }
-    if( tnode_has_generic_field( element_type )) {
-        tnode_set_flags( tnode, TF_HAS_GENERIC_FIELD );
-    }
-    
-    return tnode;
 }
 
 #if 0

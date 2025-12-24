@@ -36,6 +36,9 @@ ENODE *enode_make_type_to_array_type( ENODE *enode, TNODE *base_type,
 
 ENODE *enode_make_type_to_addressof( ENODE *enode, cexception_t *ex );
 
+ENODE *enode_insert_replacement_type( ENODE *enode,
+                                      TNODE * volatile *replacement );
+
 ENODE *enode_replace_type( ENODE *enode, TNODE *replacement );
 
 TNODE *enode_type( ENODE *enode );

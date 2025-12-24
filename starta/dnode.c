@@ -1175,7 +1175,8 @@ DNODE *dnode_append_type( DNODE *dnode, TNODE *tnode )
     true_tnode = tnode;
 #endif
 
-    dnode->tnode = tnode_append_element_type( dnode->tnode, true_tnode );
+    tnode_append_element_type (dnode->tnode, &true_tnode);
+    dnode->tnode = dnode->tnode ? dnode->tnode : true_tnode;
     return dnode;
 }
 
@@ -1196,7 +1197,11 @@ DNODE *dnode_insert_type( DNODE *dnode, TNODE *tnode )
     assert( dnode );
     assert( tnode_next(tnode) == NULL );
 
-    dnode->tnode = tnode_insert_element_type( tnode, dnode->tnode );
+    tnode_insert_element_type( tnode, &dnode->tnode );
+
+    if (tnode) {
+        dnode->tnode = tnode;
+    }
 
     return dnode;
 }

@@ -264,22 +264,22 @@ tnode_create_and_check_generic_types( TNODE *t1, TNODE *t2,
         if( concrete_type ) {
             return tnode_check_types( concrete_type, t2, generic_types, ex );
         } else {
-            cexception_t inner;
-            TNODE *volatile generic_type = share_tnode( t1 );
-            TNODE *volatile implementation_type = share_tnode( t2 );
-            cexception_guard( inner ) {
-                if( !tnode_check_generic_compatibility
-                    ( generic_type, implementation_type )) {
-                    return 0;
-                }; 
-                typetab_insert_type_pair( generic_types, &generic_type,
-                                          &implementation_type, &inner );
-                return 1;
-            }
-            cexception_catch {
-                delete_tnode( generic_type );
-                delete_tnode( implementation_type );
-                cexception_reraise( inner, ex );
+            if( !tnode_check_generic_compatibility( t1, t2 )) {
+                return 0;
+            } else { 
+                cexception_t inner;
+                TNODE *volatile generic_type = share_tnode( t1 );
+                TNODE *volatile implementation_type = share_tnode( t2 );
+                cexception_guard( inner ) {
+                    typetab_insert_type_pair( generic_types, &generic_type,
+                                              &implementation_type, &inner );
+                    return 1;
+                }
+                cexception_catch {
+                    delete_tnode( generic_type );
+                    delete_tnode( implementation_type );
+                    cexception_reraise( inner, ex );
+                }
             }
         }
     }
