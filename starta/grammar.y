@@ -4335,7 +4335,7 @@ static type_kind_t compiler_stack_top_type_kind( COMPILER *cc )
 }
 
 static DNODE* compiler_make_stack_top_field_type( COMPILER *cc,
-					       char *field_name )
+                                                  char *field_name )
 {
     if( cc->e_stack ) {
 	TNODE *struct_type = enode_type( cc->e_stack );
@@ -4348,6 +4348,8 @@ static DNODE* compiler_make_stack_top_field_type( COMPILER *cc,
 	field = struct_type ? 
 	    tnode_lookup_field( struct_type, field_name ) : NULL;
 
+        share_dnode (field);
+        
 	if( !field ) {
 	    char *type_name = struct_type ? tnode_name( struct_type ) : NULL;
 	    if( type_name ) {
@@ -14815,7 +14817,7 @@ field_initialiser_separator
 field_initialiser
   : __IDENTIFIER
      {
-	 DNODE *field;
+	 DNODE *volatile field = NULL;
          TNODE *field_type;
 	 DNODE *volatile shared_field = NULL;
          char *volatile field_identifier =
@@ -14846,9 +14848,11 @@ field_initialiser
          cexception_catch {
              freex( field_identifier );
              delete_dnode( shared_field );
+             delete_dnode( field );
              cexception_reraise( inner, px );
          }
          freex( field_identifier );
+         delete_dnode( field );
      }
     field_initialiser_separator expression
      {
@@ -15492,7 +15496,7 @@ indexed_lvalue
 field_access
   : variable_access_identifier '.' __IDENTIFIER
       {
-       DNODE *field;
+       DNODE *volatile field = NULL;
        char *field_name = obtain_string_from_strpool( compiler->strpool, $3 );
 
        if( compiler_dnode_is_reference( compiler, $1 )) {
@@ -15508,10 +15512,11 @@ field_access
        }
        freex( field_name );
        delete_dnode( $1 );
+       delete_dnode( field );
       }
   | lvalue '.' __IDENTIFIER
       {
-       DNODE *field;
+       DNODE *volatile field = NULL;
        char *field_name = obtain_string_from_strpool( compiler->strpool, $3 );
 
        if( compiler_stack_top_base_is_reference( compiler )) {
@@ -15524,6 +15529,7 @@ field_access
 	   compiler_emit( compiler, px, "\tce\n", OFFSET, &field_offset );
        }
        freex( field_name );
+       delete_dnode (field);
       }
   ;
 
