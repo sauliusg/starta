@@ -270,6 +270,8 @@ tnode_create_and_check_generic_types( TNODE *t1, TNODE *t2,
             cexception_guard( inner ) {
                 if( !tnode_check_generic_compatibility
                     ( generic_type, implementation_type )) {
+                    delete_tnode( generic_type );
+                    delete_tnode( implementation_type );
                     return 0;
                 }; 
                 typetab_insert_type_pair( generic_types, &generic_type,
