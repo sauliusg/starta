@@ -4334,8 +4334,9 @@ static type_kind_t compiler_stack_top_type_kind( COMPILER *cc )
     }
 }
 
-static DNODE* compiler_make_stack_top_field_type( COMPILER *cc,
-                                                  char *field_name )
+static DNODE*
+compiler_share_dnode_making_stack_top_field_type (COMPILER *cc,
+                                                  char *field_name)
 {
     if( cc->e_stack ) {
 	TNODE *struct_type = enode_type( cc->e_stack );
@@ -14826,8 +14827,8 @@ field_initialiser
          cexception_t inner;
          cexception_guard( inner ) {
              compiler_compile_dup( compiler, &inner );
-             field = compiler_make_stack_top_field_type( compiler,
-                                                         field_identifier );
+             field = compiler_share_dnode_making_stack_top_field_type
+                 (compiler, field_identifier );
              field_type = field ? dnode_type( field ) : NULL;
              compiler_make_stack_top_addressof( compiler, &inner );
 
@@ -15504,7 +15505,8 @@ field_access
        } else {
            compiler_compile_load_variable_address( compiler, $1, px );
        }
-       field = compiler_make_stack_top_field_type( compiler, field_name );
+       field = compiler_share_dnode_making_stack_top_field_type
+           (compiler, field_name);
        compiler_make_stack_top_addressof( compiler, px );
        if( field && dnode_offset( field ) != 0 ) {
 	   ssize_t field_offset = dnode_offset( field );
@@ -15522,7 +15524,8 @@ field_access
        if( compiler_stack_top_base_is_reference( compiler )) {
 	   compiler_compile_ldi( compiler, px );
        }
-       field = compiler_make_stack_top_field_type( compiler, field_name );
+       field = compiler_share_dnode_making_stack_top_field_type
+           (compiler, field_name);
        compiler_make_stack_top_addressof( compiler, px );
        if( field && dnode_offset( field ) != 0 ) {
 	   ssize_t field_offset = dnode_offset( field );
