@@ -7,5 +7,9 @@ Considered tools to convert .md files to .html pages:
   - Node.js based
   - Requirements:
     - Node.js
+- vitepress (added example)
+  - Node.js based
+  - Requirements:
+    - Node.js
 - Sphinx
   - Python based (avoiding Python)
