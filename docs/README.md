@@ -1,5 +1,11 @@
 Considered tools to convert .md files to .html pages:
 - mdbook (added example)
   - Rust based
+  - Requirements:
+    - None
+- docusaurus (added example)
+  - Node.js based
+  - Requirements:
+    - Node.js
 - Sphinx
   - Python based (avoiding Python)
