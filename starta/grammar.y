@@ -51,6 +51,7 @@
 #include <alloccell.h>
 #include <implementation.h>
 #include <assert.h>
+#include <cvector.h>
 
 char *progname;
 
@@ -270,7 +271,436 @@ typedef struct {
        their pool indexes in the Yacc stack: */
     STRPOOL *strpool;
 
+    /* Stores assignment types used (assignment or move operation) when
+       assigning references, so that later, appropriate bytecode command
+       can be generated (such as PLDM instead of PLD) */
+    cvector_vector_type(assignment_type_t) assignment_type_stack;
 } COMPILER;
+
+static assignment_type_t compiler_get_last_assignment_type(COMPILER *cc) {
+    if(cvector_size(cc->assignment_type_stack) == 0){
+        return AT_NONE;
+    }
+    else{
+        return *cvector_back(cc->assignment_type_stack);
+    }
+}
+
+static void compiler_push_assignment_type(COMPILER *cc, assignment_type_t assignment_type) {
+    cvector_push_back(cc->assignment_type_stack, assignment_type);
+}
+
+static void compiler_pop_assignment_type(COMPILER *cc) {
+    if(cvector_size(cc->assignment_type_stack) == 0){
+        return;
+    }
+    cvector_pop_back(cc->assignment_type_stack);
+}
+
+static assignment_type_t get_assignment_type_to_component( int assignment_kind )
+{
+    // Taken from lexer.flex:
+    // "<-"                    { MARK; yylval.op = '<'/*OP_COPY*/; return '='; }
+    // "="                     { MARK; yylval.op = ':'/*OP_COPY*/; return '='; }
+    switch( assignment_kind ) {
+        case ':': return AT_COPY_TO_COMPONENT;
+        case '<': return AT_MOVE_TO_COMPONENT;
+        default: assert(0); return AT_COPY_TO_COMPONENT;
+    }
+}
+
+static assignment_type_t get_assignment_type_to_root( int assignment_kind )
+{
+    // Taken from lexer.flex:
+    // "<-"                    { MARK; yylval.op = '<'/*OP_COPY*/; return '='; }
+    // "="                     { MARK; yylval.op = ':'/*OP_COPY*/; return '='; }
+    switch( assignment_kind ) {
+        case ':': return AT_COPY_TO_ROOT;
+        case '<': return AT_MOVE_TO_ROOT;
+        default: assert(0); return AT_COPY_TO_ROOT;
+    }
+}
+
+// lhs_keyword and rhs_keyword must be one of {readonly, immutable, unaliased, local, mutable}
+// If lhs_keyword has no keywords, it's assumed to be mutable
+// If rhs_keyword has no keywords, it's assumed to be constant, which is treated as moving unaliased value
+static int is_assignment_allowed_with_keywords( enode_flag_t lhs_flag, enode_flag_t rhs_flag, ENODE *rhs_expression, assignment_type_t assignment_type, char *msg, size_t msglen )
+{
+    if(assignment_type == AT_NONE){
+        return 1; // Unhandled or irrelevant
+    }
+
+    int total_keyword_flags_for_lhs = enode_count_total_shared_state_keyword_flags(lhs_flag);
+    int total_keyword_flags_for_rhs = enode_count_total_shared_state_keyword_flags(rhs_flag);
+
+    if(total_keyword_flags_for_lhs == 0){
+        lhs_flag = EF_IS_MUTABLE;
+    }
+
+    int rhs_is_value_type = total_keyword_flags_for_rhs == 0 || enode_is_value_type(rhs_expression);
+    int rhs_is_returned_unaliased_reference = enode_has_flags(rhs_expression, EF_IS_UNALIASED) &&
+        enode_has_flags(rhs_expression, EF_RETURN_VALUE | EF_IS_NEWLY_ALLOCATED_VALUE);
+    if(rhs_is_value_type || rhs_is_returned_unaliased_reference){
+        // Value types are unaliased expressions
+        rhs_flag = EF_IS_UNALIASED;
+
+        // Copy and move are equivalent for unaliased expressions
+        if(assignment_type == AT_COPY_TO_ROOT){
+            assignment_type = AT_MOVE_TO_ROOT;
+        }
+        if(assignment_type == AT_COPY_TO_COMPONENT){
+            assignment_type = AT_MOVE_TO_COMPONENT;
+        }
+    }
+
+    if(total_keyword_flags_for_lhs > 1){
+        yyerrorf( "LHS expression has multiple shared state keywords:%s%s%s%s%s",
+            (lhs_flag & EF_IS_READONLY) ? " readonly" : "",
+            (lhs_flag & EF_IS_IMMUTABLE) ? " immutable" : "",
+            (lhs_flag & EF_IS_UNALIASED) ? " unaliased" : "",
+            (lhs_flag & EF_IS_LOCAL) ? " local" : "",
+            (lhs_flag & EF_IS_READLOCAL) ? " local readonly" : "",
+            (lhs_flag & EF_IS_MUTABLE) ? " mutable" : ""
+        );
+    }
+
+    if(total_keyword_flags_for_rhs > 1){
+        yyerrorf( "RHS expression has multiple shared state keywords:%s%s%s%s%s",
+            (rhs_flag & EF_IS_READONLY) ? " readonly" : "",
+            (rhs_flag & EF_IS_IMMUTABLE) ? " immutable" : "",
+            (rhs_flag & EF_IS_UNALIASED) ? " unaliased" : "",
+            (rhs_flag & EF_IS_LOCAL) ? " local" : "",
+            (rhs_flag & EF_IS_READLOCAL) ? " local readonly" : "",
+            (rhs_flag & EF_IS_MUTABLE) ? " mutable" : ""
+        );
+    }
+
+    int KEYWORD_UNALIASED = 0;
+    int KEYWORD_MUTABLE = 1;
+    int KEYWORD_LOCAL = 2;
+    int KEYWORD_READONLY = 3;
+    int KEYWORD_READLOCAL = 4;
+    int KEYWORD_IMMUTABLE = 5;
+
+    int ASSIGNMENT_COPY_TO_ROOT = 0;
+    int ASSIGNMENT_COPY_TO_COMPONENT = 1;
+    int ASSIGNMENT_MOVE_TO_ROOT = 2;
+    int ASSIGNMENT_MOVE_TO_COMPONENT = 3;
+
+    int allowed_assignment_matrix[6][6][4] = {0};
+
+    // TODO: Could precompute this once.
+    // NOTE: We make the following assumptions, which we think should be true, but should still be somehow verified that are sound:
+    // - a = b; allowed iff a = b[i]; allowed
+    // - a <- b; allowed iff a <- b[i]; allowed
+    // - a[i] = b; allowed iff a[i] = b[i]; allowed
+    // - a[i] <- b; allowed iff a[i] <- b[i]; allowed
+    allowed_assignment_matrix[KEYWORD_UNALIASED][KEYWORD_UNALIASED][ASSIGNMENT_MOVE_TO_ROOT] = 1;
+    allowed_assignment_matrix[KEYWORD_UNALIASED][KEYWORD_UNALIASED][ASSIGNMENT_MOVE_TO_COMPONENT] = 1;
+    allowed_assignment_matrix[KEYWORD_MUTABLE][KEYWORD_UNALIASED][ASSIGNMENT_MOVE_TO_ROOT] = 1;
+    allowed_assignment_matrix[KEYWORD_MUTABLE][KEYWORD_UNALIASED][ASSIGNMENT_MOVE_TO_COMPONENT] = 1;
+    allowed_assignment_matrix[KEYWORD_MUTABLE][KEYWORD_MUTABLE][ASSIGNMENT_COPY_TO_ROOT] = 1;
+    allowed_assignment_matrix[KEYWORD_MUTABLE][KEYWORD_MUTABLE][ASSIGNMENT_COPY_TO_COMPONENT] = 1;
+    allowed_assignment_matrix[KEYWORD_MUTABLE][KEYWORD_MUTABLE][ASSIGNMENT_MOVE_TO_ROOT] = 1;
+    allowed_assignment_matrix[KEYWORD_MUTABLE][KEYWORD_MUTABLE][ASSIGNMENT_MOVE_TO_COMPONENT] = 1;
+    allowed_assignment_matrix[KEYWORD_LOCAL][KEYWORD_UNALIASED][ASSIGNMENT_COPY_TO_ROOT] = 1;
+    allowed_assignment_matrix[KEYWORD_LOCAL][KEYWORD_UNALIASED][ASSIGNMENT_MOVE_TO_ROOT] = 1;
+    allowed_assignment_matrix[KEYWORD_LOCAL][KEYWORD_UNALIASED][ASSIGNMENT_MOVE_TO_COMPONENT] = 1;
+    allowed_assignment_matrix[KEYWORD_LOCAL][KEYWORD_MUTABLE][ASSIGNMENT_COPY_TO_ROOT] = 1;
+    allowed_assignment_matrix[KEYWORD_LOCAL][KEYWORD_MUTABLE][ASSIGNMENT_MOVE_TO_ROOT] = 1;
+    allowed_assignment_matrix[KEYWORD_LOCAL][KEYWORD_LOCAL][ASSIGNMENT_COPY_TO_ROOT] = 1;
+    allowed_assignment_matrix[KEYWORD_LOCAL][KEYWORD_LOCAL][ASSIGNMENT_MOVE_TO_ROOT] = 1;
+    allowed_assignment_matrix[KEYWORD_IMMUTABLE][KEYWORD_UNALIASED][ASSIGNMENT_MOVE_TO_ROOT] = 1;
+    allowed_assignment_matrix[KEYWORD_IMMUTABLE][KEYWORD_IMMUTABLE][ASSIGNMENT_COPY_TO_ROOT] = 1;
+    allowed_assignment_matrix[KEYWORD_IMMUTABLE][KEYWORD_IMMUTABLE][ASSIGNMENT_MOVE_TO_ROOT] = 1;
+    allowed_assignment_matrix[KEYWORD_READONLY][KEYWORD_UNALIASED][ASSIGNMENT_MOVE_TO_ROOT] = 1;
+    allowed_assignment_matrix[KEYWORD_READONLY][KEYWORD_MUTABLE][ASSIGNMENT_COPY_TO_ROOT] = 1;
+    allowed_assignment_matrix[KEYWORD_READONLY][KEYWORD_MUTABLE][ASSIGNMENT_MOVE_TO_ROOT] = 1;
+    allowed_assignment_matrix[KEYWORD_READONLY][KEYWORD_LOCAL][ASSIGNMENT_MOVE_TO_ROOT] = 1;
+    allowed_assignment_matrix[KEYWORD_READONLY][KEYWORD_IMMUTABLE][ASSIGNMENT_COPY_TO_ROOT] = 1;
+    allowed_assignment_matrix[KEYWORD_READONLY][KEYWORD_IMMUTABLE][ASSIGNMENT_MOVE_TO_ROOT] = 1;
+    allowed_assignment_matrix[KEYWORD_READONLY][KEYWORD_READONLY][ASSIGNMENT_COPY_TO_ROOT] = 1;
+    allowed_assignment_matrix[KEYWORD_READONLY][KEYWORD_READONLY][ASSIGNMENT_MOVE_TO_ROOT] = 1;
+    allowed_assignment_matrix[KEYWORD_READLOCAL][KEYWORD_UNALIASED][ASSIGNMENT_COPY_TO_ROOT] = 1;
+    allowed_assignment_matrix[KEYWORD_READLOCAL][KEYWORD_UNALIASED][ASSIGNMENT_MOVE_TO_ROOT] = 1;
+    allowed_assignment_matrix[KEYWORD_READLOCAL][KEYWORD_MUTABLE][ASSIGNMENT_COPY_TO_ROOT] = 1;
+    allowed_assignment_matrix[KEYWORD_READLOCAL][KEYWORD_MUTABLE][ASSIGNMENT_MOVE_TO_ROOT] = 1;
+    allowed_assignment_matrix[KEYWORD_READLOCAL][KEYWORD_LOCAL][ASSIGNMENT_COPY_TO_ROOT] = 1;
+    allowed_assignment_matrix[KEYWORD_READLOCAL][KEYWORD_LOCAL][ASSIGNMENT_MOVE_TO_ROOT] = 1;
+    allowed_assignment_matrix[KEYWORD_READLOCAL][KEYWORD_IMMUTABLE][ASSIGNMENT_COPY_TO_ROOT] = 1;
+    allowed_assignment_matrix[KEYWORD_READLOCAL][KEYWORD_IMMUTABLE][ASSIGNMENT_MOVE_TO_ROOT] = 1;
+    allowed_assignment_matrix[KEYWORD_READLOCAL][KEYWORD_READONLY][ASSIGNMENT_COPY_TO_ROOT] = 1;
+    allowed_assignment_matrix[KEYWORD_READLOCAL][KEYWORD_READONLY][ASSIGNMENT_MOVE_TO_ROOT] = 1;
+    allowed_assignment_matrix[KEYWORD_READLOCAL][KEYWORD_READLOCAL][ASSIGNMENT_COPY_TO_ROOT] = 1;
+    allowed_assignment_matrix[KEYWORD_READLOCAL][KEYWORD_READLOCAL][ASSIGNMENT_MOVE_TO_ROOT] = 1;
+
+    int lhs_keyword_index = 
+        ((lhs_flag == EF_IS_READONLY) ? KEYWORD_READONLY : 0) +
+        ((lhs_flag == EF_IS_IMMUTABLE) ? KEYWORD_IMMUTABLE : 0) +
+        ((lhs_flag == EF_IS_UNALIASED) ? KEYWORD_UNALIASED : 0) +
+        ((lhs_flag == EF_IS_LOCAL) ? KEYWORD_LOCAL : 0) +
+        ((lhs_flag == EF_IS_READLOCAL) ? KEYWORD_READLOCAL : 0) +
+        ((lhs_flag == EF_IS_MUTABLE) ? KEYWORD_MUTABLE : 0);
+
+    int rhs_keyword_index = 
+        ((rhs_flag == EF_IS_READONLY) ? KEYWORD_READONLY : 0) +
+        ((rhs_flag == EF_IS_IMMUTABLE) ? KEYWORD_IMMUTABLE : 0) +
+        ((rhs_flag == EF_IS_UNALIASED) ? KEYWORD_UNALIASED : 0) +
+        ((rhs_flag == EF_IS_LOCAL) ? KEYWORD_LOCAL : 0) +
+        ((rhs_flag == EF_IS_READLOCAL) ? KEYWORD_READLOCAL : 0) +
+        ((rhs_flag == EF_IS_MUTABLE) ? KEYWORD_MUTABLE : 0);
+
+    int assignment_type_index = 
+        ((assignment_type == AT_COPY_TO_ROOT) ? ASSIGNMENT_COPY_TO_ROOT : 0) +
+        ((assignment_type == AT_COPY_TO_COMPONENT) ? ASSIGNMENT_COPY_TO_COMPONENT : 0) +
+        ((assignment_type == AT_MOVE_TO_ROOT) ? ASSIGNMENT_MOVE_TO_ROOT : 0) +
+        ((assignment_type == AT_MOVE_TO_COMPONENT) ? ASSIGNMENT_MOVE_TO_COMPONENT : 0);
+
+    int result = allowed_assignment_matrix[lhs_keyword_index][rhs_keyword_index][assignment_type_index];
+
+    char keyword_names[6][20] = {"unaliased", "mutable", "local", "readonly", "local readonly", "immutable"};
+
+    if(result == 0){
+        snprintf( msg, msglen, "'%s%s %s %s' is not allowed.",
+            keyword_names[lhs_keyword_index],
+            (assignment_type_index == ASSIGNMENT_COPY_TO_COMPONENT || assignment_type_index == ASSIGNMENT_MOVE_TO_COMPONENT) ? ".component" : "",
+            (assignment_type_index == ASSIGNMENT_COPY_TO_ROOT || assignment_type_index == ASSIGNMENT_COPY_TO_COMPONENT) ? "=" : "<-",
+            keyword_names[rhs_keyword_index]
+        );
+    }
+
+    return result;
+}
+
+static void transfer_all_aliases_when_assigning_returned_local_to_local(DNODE *lhs_variable, ENODE *rhs_expr){
+    if(!enode_has_flags( rhs_expr, EF_RETURN_VALUE )){
+        return;
+    }
+
+    if(!dnode_has_flags( lhs_variable, DF_IS_LOCAL | DF_IS_READLOCAL )){
+        return;
+    }
+
+    if(!enode_has_flags( rhs_expr, EF_IS_LOCAL | EF_IS_READLOCAL )){
+        return;
+    }
+
+    DNODE* dnode_local = enode_reference_variable(rhs_expr);
+    if(dnode_local == NULL){
+        return;
+    }
+
+    dnode_transfer_all_aliases(dnode_local, lhs_variable);
+}
+
+static void track_alias_when_assigning_unaliased_to_local(DNODE *lhs_variable, ENODE *rhs_expr, assignment_type_t assignment_type){
+    if(!enode_has_flags( rhs_expr, EF_IS_VARIABLE )){
+        return;
+    }
+
+    if(!dnode_has_flags( lhs_variable, DF_IS_LOCAL | DF_IS_READLOCAL)){
+        return;
+    }
+
+    if(!enode_has_flags( rhs_expr, EF_IS_UNALIASED )){
+        return;
+    }
+
+    if(assignment_type != AT_COPY_TO_ROOT){
+        return;
+    }
+
+    DNODE* dnode_unaliased = enode_reference_variable(rhs_expr);
+    if(dnode_unaliased == NULL){
+        return;
+    }
+
+    dnode_insert_aliases(dnode_unaliased, lhs_variable);
+}
+
+static void check_assignment_allowed_due_to_potential_mutable_alias(ENODE *rhs_expr, assignment_type_t assignment_type){
+    if(!enode_has_flags( rhs_expr, EF_IS_VARIABLE )){
+        return;
+    }
+
+    if(!enode_has_flags( rhs_expr, EF_IS_UNALIASED )){
+        return;
+    }
+
+    if(assignment_type == AT_COPY_TO_ROOT || assignment_type == AT_COPY_TO_COMPONENT){
+        return;
+    }
+
+    DNODE* dnode_unaliased = enode_reference_variable(rhs_expr);
+    DNODE* dnode_local = dnode_unaliased_first_local_alias(dnode_unaliased);
+    if(dnode_unaliased == NULL || dnode_local == NULL){
+        return;
+    }
+
+    char* dnode_local_name = dnode_name(dnode_local);
+    char* dnode_unaliased_name = dnode_name(dnode_unaliased);
+    yyerrorf("Cannot perform move operation, because '%s' might have mutable alias to '%s'.", dnode_local_name, dnode_unaliased_name);
+}
+
+static void check_assignment_not_performed_to_higher_scope_local_to_local(COMPILER *cc, DNODE *lhs_variable, ENODE *rhs_expr){
+    DNODE* lhs_local_dnode = lhs_variable;
+    if(!enode_has_flags( rhs_expr, EF_IS_LOCAL | EF_IS_READLOCAL )){
+        return;
+    }
+
+    if(!dnode_has_flags( lhs_local_dnode, DF_IS_LOCAL | DF_IS_READLOCAL )){
+        return;
+    }
+    
+    DNODE* rhs_local_dnode = enode_reference_variable(rhs_expr);
+    if(rhs_local_dnode == NULL){
+        return;
+    }
+
+
+    char* rhs_local_dnode_name = dnode_name(rhs_local_dnode);
+    char* lhs_local_dnode_name = dnode_name(lhs_local_dnode);
+
+    // Rule does not apply when assigning function that returns local reference
+    if(rhs_local_dnode_name == NULL){
+        return;
+    }
+
+    DNODE* lhs_local_dnode_in_vartab = vartab_lookup(cc->vartab, lhs_local_dnode_name);
+
+    // Rule does not apply when assigning to local function parameter
+    if(lhs_local_dnode_in_vartab == NULL){
+        return;
+    }
+
+    int lhs_local_dnode_scope = vartab_lookup_dnode_scope(cc->vartab, lhs_local_dnode);
+    int rhs_local_dnode_scope = vartab_lookup_dnode_scope(cc->vartab, rhs_local_dnode);
+    int lhs_local_dnode_subscope = vartab_lookup_dnode_subscope(cc->vartab, lhs_local_dnode);
+    int rhs_local_dnode_subscope = vartab_lookup_dnode_subscope(cc->vartab, rhs_local_dnode);
+    if(lhs_local_dnode_scope < rhs_local_dnode_scope || lhs_local_dnode_subscope < rhs_local_dnode_subscope){
+        yyerrorf("Cannot assign local variable '%s' to another local variable '%s' with higher scope.", rhs_local_dnode_name, lhs_local_dnode_name);
+    }
+}
+
+// a = b; assignment
+static void check_assignment_allowed_with_keywords_to_root(
+    COMPILER *cc,
+    ENODE *rhs_expr,
+    DNODE *lhs_variable,
+    assignment_type_t assignment_type)
+{
+    if( !lhs_variable ) {
+        return;
+    }
+
+    if(!enode_is_reference( rhs_expr )) {
+        return;
+    }
+
+    if(!enode_has_flags( rhs_expr, EF_IS_VARIABLE | EF_RETURN_VALUE | EF_IS_NEWLY_ALLOCATED_VALUE )) {
+        return;
+    }
+
+    transfer_all_aliases_when_assigning_returned_local_to_local(lhs_variable, rhs_expr);
+    track_alias_when_assigning_unaliased_to_local(lhs_variable, rhs_expr, assignment_type);
+    check_assignment_allowed_due_to_potential_mutable_alias(rhs_expr, assignment_type);
+    check_assignment_not_performed_to_higher_scope_local_to_local(cc, lhs_variable, rhs_expr);
+
+    enode_flag_t lhs_keyword =
+        (dnode_has_flags( lhs_variable, DF_IS_READONLY ) > 0 ? EF_IS_READONLY : 0) |
+        (dnode_has_flags( lhs_variable, DF_IS_IMMUTABLE ) > 0 ? EF_IS_IMMUTABLE : 0) |
+        (dnode_has_flags( lhs_variable, DF_IS_UNALIASED ) > 0 ? EF_IS_UNALIASED : 0) |
+        (dnode_has_flags( lhs_variable, DF_IS_LOCAL ) > 0 ? EF_IS_LOCAL : 0) |
+        (dnode_has_flags( lhs_variable, DF_IS_READLOCAL ) > 0 ? EF_IS_READLOCAL : 0) |
+        (dnode_has_flags( lhs_variable, DF_IS_MUTABLE ) > 0 ? EF_IS_MUTABLE : 0);
+
+    enode_flag_t rhs_keyword =
+        enode_has_flags( rhs_expr, EF_IS_READONLY ) |
+        enode_has_flags( rhs_expr, EF_IS_IMMUTABLE ) |
+        enode_has_flags( rhs_expr, EF_IS_UNALIASED ) |
+        enode_has_flags( rhs_expr, EF_IS_LOCAL ) |
+        enode_has_flags( rhs_expr, EF_IS_READLOCAL ) |
+        enode_has_flags( rhs_expr, EF_IS_MUTABLE );
+
+    char msg[300] = "";
+    char *var_name = dnode_name( lhs_variable );
+    if( !is_assignment_allowed_with_keywords( lhs_keyword, rhs_keyword, rhs_expr, assignment_type, msg, sizeof(msg)-1 )) {
+        if(var_name != NULL){
+            if( msg[0] ) {
+                yyerrorf( "incompatible keywords for assignment to root variable '%s' - %s", var_name, msg );
+            } else {
+                yyerrorf( "incompatible keywords for assignment to root variable '%s'", var_name );
+            }
+        } else {
+            // Return values are DNODEs and don't have variable names
+            if( msg[0] ) {
+                yyerrorf( "incompatible keywords for assignment to root variable - %s", msg );
+            } else {
+                yyerrorf( "incompatible keywords for assignment to root variable" );
+            }
+        }
+    }
+}
+
+// a.component = b; or a[i] = b; assignment
+static void check_assignment_allowed_with_keywords_to_component(
+    ENODE *rhs_expr,
+    ENODE *lhs_expr,
+    assignment_type_t assignment_type)
+{
+    check_assignment_allowed_due_to_potential_mutable_alias(rhs_expr, assignment_type);
+
+    enode_flag_t lhs_keyword =
+        enode_has_flags( lhs_expr, EF_IS_READONLY ) |
+        enode_has_flags( lhs_expr, EF_IS_IMMUTABLE ) |
+        enode_has_flags( lhs_expr, EF_IS_UNALIASED ) |
+        enode_has_flags( lhs_expr, EF_IS_LOCAL ) |
+        enode_has_flags( lhs_expr, EF_IS_READLOCAL ) |
+        enode_has_flags( lhs_expr, EF_IS_MUTABLE );
+
+    enode_flag_t rhs_keyword =
+        enode_has_flags( rhs_expr, EF_IS_READONLY ) |
+        enode_has_flags( rhs_expr, EF_IS_IMMUTABLE ) |
+        enode_has_flags( rhs_expr, EF_IS_UNALIASED ) |
+        enode_has_flags( rhs_expr, EF_IS_LOCAL ) |
+        enode_has_flags( rhs_expr, EF_IS_READLOCAL ) |
+        enode_has_flags( rhs_expr, EF_IS_MUTABLE );
+
+    char msg[300] = "";
+    if( !is_assignment_allowed_with_keywords( lhs_keyword, rhs_keyword, rhs_expr, assignment_type, msg, sizeof(msg)-1 )) {
+        if( msg[0] ) {
+            yyerrorf( "incompatible keywords for assignment to component - %s", msg );
+        } else {
+            yyerrorf( "incompatible keywords for assignment to component" );
+        }
+    }
+}
+
+static void compiler_check_keyword_not_used_with_value_type(dnode_flag_t keyword_flags, TNODE *tnode){
+    // NOTE: MUTABLE is allowed as that's default for 'var' keyword: "var a = 4;"
+    int total_keyword_flags = 0;
+    total_keyword_flags += (keyword_flags & DF_IS_READONLY) > 0;
+    total_keyword_flags += (keyword_flags & DF_IS_IMMUTABLE) > 0;
+    total_keyword_flags += (keyword_flags & DF_IS_UNALIASED) > 0;
+    total_keyword_flags += (keyword_flags & DF_IS_LOCAL) > 0;
+    total_keyword_flags += (keyword_flags & DF_IS_READLOCAL) > 0;
+    if (!tnode_is_reference(tnode) && total_keyword_flags > 0){
+        yyerrorf("Shared state keywords are not allowed for value type '%s'", tnode_name(tnode));
+    }
+}
+
+static void compiler_change_enode_keyword_from_field_keyword(ENODE *enode, DNODE *field){
+    if(enode == NULL || field == NULL){
+        return;
+    }
+
+    if(dnode_has_flags( field, DF_IS_READONLY ) && enode_has_flags( enode, EF_IS_IMMUTABLE )){
+        yyerrorf("Cannot access readonly field '%s' through immutable expression.", dnode_name(field));
+        return;
+    }
+
+    enode_append_from_dnode_keyword_flags(enode, field);
+}
 
 static void delete_string_array( char ***array )
 {
@@ -393,6 +823,8 @@ static void delete_compiler( COMPILER *c )
         }
         
         delete_strpool( c->strpool );
+
+        cvector_free( c->assignment_type_stack );
         
         freex( c );
     }
@@ -430,6 +862,8 @@ static COMPILER *new_compiler( char *filename,
 	cc->include_paths = clone_string_array( include_paths, &inner );
 
         cc->strpool = new_strpool( &inner );
+
+        cc->assignment_type_stack = NULL;
     }
     cexception_catch {
         delete_compiler( cc );
@@ -1607,6 +2041,13 @@ static void compiler_push_array_of_type( COMPILER *c, TNODE *volatile *tnode,
 static void compiler_drop_top_expression( COMPILER *cc )
 {
     assert( cc->e_stack );
+
+    DNODE *dnode = enode_reference_variable( cc->e_stack );
+    if(dnode && enode_has_flags(cc->e_stack, EF_RETURN_VALUE)){
+        // Need to get rid of aliases, if function that returns local reference is not assigned anywhere
+        dnode_remove_all_aliases(dnode);
+    }
+
     enode_list_drop( &cc->e_stack );
 }
 
@@ -2088,6 +2529,8 @@ static void compiler_push_function_retvals( COMPILER *cc, DNODE *function,
                 retval_tnode = share_tnode( retval_dnode_type );
             }
             retval_enode = new_enode_return_value( retval_tnode, &inner );
+            enode_append_from_dnode_keyword_flags(retval_enode, retval_dnode);
+            enode_set_dnode_variable( retval_enode, retval_dnode );
             enode_list_push( &cc->e_stack, retval_enode );
             retval_tnode = NULL;
             retval_enode = NULL;
@@ -2278,6 +2721,10 @@ static void compiler_compile_return( COMPILER *cc,
 
 	returned_type = dnode_type( retval );
 	available_type = enode_type( expr );
+
+        // Returning value is equivalent to moving it
+        assignment_type_t assignment_type = AT_MOVE_TO_ROOT;
+        check_assignment_allowed_with_keywords_to_root(cc, expr, retval, assignment_type);
 
 	/* if( !tnode_types_are_identical( returned_type, available_type )) { */
         char msg[300] = "";
@@ -3035,15 +3482,10 @@ static void compiler_compile_sti_for_assign_or_init( COMPILER *cc, int is_init,
 		}
             }
 
-	    if( !enode_is_readonly_compatible_with_expr( expr, lval )) {
-		if( enode_has_flags( lval, EF_IS_READONLY )) {
-		    yyerrorf( "can not assign to a readonly component" );
-		} else {
-                    if( !is_init ) {
-                        yyerrorf( "can not assign readonly content" );
-                    }
-		}
-	    }
+            if(!is_init){
+                assignment_type_t assignment_type = compiler_get_last_assignment_type(cc);
+                check_assignment_allowed_with_keywords_to_component(expr, lval, assignment_type);
+            }
 
 	    compiler_init_operator_description( &od, cc, expr_type, "sti", 2, ex );
 
@@ -3236,7 +3678,6 @@ static void compiler_emit_st( COMPILER *cc,
 static void compiler_compile_variable_assignment_or_init(
     COMPILER *cc,
     DNODE *variable,
-    int (*enode_is_readonly_compatible)( ENODE *, DNODE * ),
     cexception_t *ex )
 {
     ENODE *expr = cc->e_stack;
@@ -3259,57 +3700,42 @@ static void compiler_compile_variable_assignment_or_init(
         if( !tnode_types_are_assignment_compatible( var_type, expr_type, 
                                                     generic_types,
                                                     msg, sizeof(msg)-1, ex )) {
-	    char *dst_name = var_type ? tnode_name( var_type ) : NULL;
-	    if( expr_type && dst_name &&
-		compiler_lookup_conversion( cc, var_type, expr_type )) {
-		compiler_compile_named_type_conversion( cc, dst_name, ex );
-		expr = cc->e_stack;
-		expr_type = enode_type( expr );
-	    } else {
-		if( var_name ) {
+            char *dst_name = var_type ? tnode_name( var_type ) : NULL;
+            if( expr_type && dst_name &&
+                compiler_lookup_conversion( cc, var_type, expr_type )) {
+                compiler_compile_named_type_conversion( cc, dst_name, ex );
+                expr = cc->e_stack;
+                expr_type = enode_type( expr );
+            } else {
+                if( var_name ) {
                     if( msg[0] ) {
                         yyerrorf( "incompatible types for assignment to "
-                                  "variable '%s' - %s", var_name, msg );
+                                "variable '%s' - %s", var_name, msg );
                     } else {
                         yyerrorf( "incompatible types for assignment to "
-                                  "variable '%s'", var_name );
-                    }
-		} else {
-                    if( msg[0] ) {
-                        yyerrorf( "incompatible types for assignment to "
-                                  "variable - %s", msg );
-                    } else {
-                        yyerrorf( "incompatible types for assignment to "
-                                  "variable" );
-                    }
-		}
-                has_errors = 1;
-	    }
-	}
-        if( variable && !has_errors ) {
-            if( !(*enode_is_readonly_compatible)( expr, variable )) {
-                char *name = variable ? dnode_name( variable ) : NULL;
-                if( dnode_has_flags( variable, DF_IS_READONLY )) {
-                    if( name ) {
-                        yyerrorf( "can not assign to the readonly variable '%s'",
-                                  name );
-                    } else {
-                        yyerrorf( "can not assign to a readonly variable" );
+                                "variable '%s'", var_name );
                     }
                 } else {
-                    if( name ) {
-                        yyerrorf( "can not assign readonly content to variable '%s'",
-                                  name );
+                    if( msg[0] ) {
+                        yyerrorf( "incompatible types for assignment to "
+                                "variable - %s", msg );
                     } else {
-                        yyerrorf( "can not assign readonly content to this "
-                                  "variable" );
+                        yyerrorf( "incompatible types for assignment to "
+                                "variable" );
                     }
                 }
-            } else {
-                compiler_emit_st( cc, expr_type, var_name, var_offset,
-                                  var_scope, ex );
+                has_errors = 1;
             }
+        } 
+        if( variable ) {
+            assignment_type_t assignment_type = compiler_get_last_assignment_type(cc);
+            check_assignment_allowed_with_keywords_to_root(cc, expr, variable, assignment_type);
         }
+
+        if(!has_errors){
+            compiler_emit_st( cc, expr_type, var_name, var_offset, var_scope, ex );
+        }
+        
         delete_typetab( generic_types );
         compiler_drop_top_expression( cc );
     }
@@ -3320,7 +3746,7 @@ static void compiler_compile_variable_assignment( COMPILER *cc,
                                                   cexception_t *ex )
 {
     compiler_compile_variable_assignment_or_init(
-        cc, variable, enode_is_readonly_compatible_with_var, ex );
+        cc, variable, ex );
 }
 
 static void compiler_compile_variable_initialisation( COMPILER *cc,
@@ -3328,7 +3754,7 @@ static void compiler_compile_variable_initialisation( COMPILER *cc,
                                                       cexception_t *ex )
 {
     compiler_compile_variable_assignment_or_init(
-        cc, variable, enode_is_readonly_compatible_for_init, ex );
+        cc, variable, ex );
 }
 
 static void compiler_compile_store_variable( COMPILER *cc,
@@ -3701,9 +4127,7 @@ static void compiler_compile_over( COMPILER *cc, cexception_t *ex )
 	    if( expr2_type ) {
 		share_tnode( expr2_type );
 		compiler_push_typed_expression( cc, &expr2_type, ex );
-                if( enode_has_flags( expr2, EF_IS_READONLY )) {
-                    enode_set_flags( cc->e_stack, EF_IS_READONLY );
-                }
+                enode_append_enode_keyword_flags( cc->e_stack, expr2 );
 	    } else {
                 if( expr2 && !enode_has_flags( expr2, EF_HAS_ERRORS )) {
                     yyerrorf( "when generating OVER, second expression from the "
@@ -4361,9 +4785,6 @@ compiler_share_dnode_making_stack_top_field_type (COMPILER *cc,
 	    }
 	} else {
 	    enode_replace_type( cc->e_stack, dnode_type( field ));
-            if( field && dnode_has_flags( field, DF_IS_READONLY )) {
-                enode_set_flags( cc->e_stack, EF_IS_READONLY );
-            }
 	}
 	return field;
     } else {
@@ -4411,10 +4832,15 @@ static void compiler_check_and_drop_function_args( COMPILER *cc,
                                                    cexception_t *ex )
 {
     DNODE *function_args = dnode_function_args( function );
+    DNODE *ret_vals = dnode_retvals(function);
+    int nret_vals = dnode_retval_nr(function);
     DNODE *formal_arg = NULL;
     TNODE *formal_type, *actual_type;
     ssize_t n = 0;
     ssize_t nargs = dnode_list_length( function_args );
+
+    TNODE *fn_tnode = function ? dnode_type( function ) : NULL;
+    type_kind_t fn_kind = fn_tnode ? tnode_kind( fn_tnode ) : TK_NONE;
 
     foreach_reverse_dnode( formal_arg, function_args ) {
         if( !cc->e_stack || enode_has_flags( cc->e_stack, EF_GUARDING_ARG )) {
@@ -4425,6 +4851,29 @@ static void compiler_check_and_drop_function_args( COMPILER *cc,
             break;
         } else {
             ENODE *actual_arg = enode_list_pop( &cc->e_stack );
+
+            if(nret_vals > 0 && compiler_dnode_is_reference(cc, ret_vals)){
+                // FIXME: Handle multiple function return values
+                dnode_transfer_all_aliases(formal_arg, ret_vals);
+            }
+
+            // This place is intended only to check whether assigning
+            // invisible 'self' parameter is allowed based on keywords.
+            // Whether other arguments are allowed to be passed are
+            // checked elsewhere (in compiler_convert_function_argument),
+            // because it's easier to know whether arguments where
+            // passed by move or by copy.
+            // 'self' argument here is always passed by copy, because
+            // it's not clear what syntax should be used to pass it by move,
+            // as well as not clear where to put that indication.
+            // Passing 'self' by move is rare although useful (Rust allows it),
+            // so could consider adding support for it in the future.
+            if( n == nargs-1 && fn_kind == TK_METHOD ) {
+                check_assignment_allowed_with_keywords_to_root(cc, actual_arg, formal_arg, AT_COPY_TO_ROOT);
+            }
+
+            dnode_remove_all_aliases(formal_arg);
+
             formal_type = dnode_type( formal_arg );
             actual_type = enode_type( actual_arg );
             /* if( !tnode_types_are_identical( formal_type, actual_type )) { */
@@ -4447,12 +4896,6 @@ static void compiler_check_and_drop_function_args( COMPILER *cc,
                               dnode_name( function ),
                               nargs - n, dnode_name( formal_arg ));
                 }
-            }
-            if( !enode_is_readonly_compatible_for_param( actual_arg,
-                                                         formal_arg )) {
-                char *name = dnode_name( formal_arg );
-                yyerrorf( "can not pass readonly value for r/w parameter "
-                          "'%s'", name );
             }
             delete_enode( actual_arg );
             n++;
@@ -4870,9 +5313,9 @@ static void compiler_compile_ld( COMPILER *cc,
 	    }
             share_tnode( var_type );
 	    compiler_push_typed_expression( cc, &expr_type, &inner );
-	    if( dnode_has_flags( varnode, DF_IS_READONLY )) {
-		enode_set_flags( cc->e_stack, EF_IS_READONLY );
-	    }
+            enode_append_from_dnode_keyword_flags( cc->e_stack, varnode );
+            enode_set_dnode_variable( cc->e_stack, varnode );
+            enode_set_flags( cc->e_stack, EF_IS_VARIABLE );
 	}
 	cexception_catch {
 	    delete_tnode( expr_type );
@@ -4912,7 +5355,12 @@ static void compiler_compile_ld( COMPILER *cc,
 	    } else if( fallback_opcode == LD ) {
 		if( dnode_scope( varnode ) == compiler_current_scope( cc )) {
 		    if( tnode_is_reference( var_type )) {
-			compiler_emit( cc, ex, "\tc", PLD );
+                        if(compiler_get_last_assignment_type(cc) == AT_MOVE_TO_ROOT){
+                            compiler_emit( cc, ex, "\tc", PLDM );
+                        }
+                        else{
+                            compiler_emit( cc, ex, "\tc", PLD );
+                        }
 		    } else {
 			compiler_emit( cc, ex, "\tc", LD );
 		    }
@@ -5325,7 +5773,14 @@ static void compiler_compile_indexing( COMPILER *cc,
         }
         compiler_emit( cc, ex, "\tc\n", CLONE );
         if( cc->e_stack ) {
-            enode_reset_flags( cc->e_stack, EF_IS_READONLY );
+            // FIXME: This will need to be fixed, because a[] operator only does shallow cloning.
+            // Which means that:
+            // - 'mutable array of mutable array of C'
+            // should become:
+            // - 'unaliased array of mutable array of C'
+            // rather than:
+            // - 'unaliased array of unaliased array of C'
+            enode_reset_all_keyword_flags(cc->e_stack);
         }
     } else if( expr_count == -1 ) {
         TNODE *top_type = cc->e_stack ? enode_type( cc->e_stack ) : NULL;
@@ -5584,10 +6039,15 @@ static void compiler_check_enum_attributes( TNODE *tnode )
 static void compiler_convert_function_argument( COMPILER *cc,
                                                 cexception_t *ex )
 {
+    ENODE* expr = cc->e_stack;
+    DNODE* variable = cc->current_arg;
     TNODE *arg_type = cc->current_arg ? dnode_type( cc->current_arg ) : NULL;
     TNODE *exp_type = cc->e_stack ? enode_type( cc->e_stack ) : NULL;
 
     if( arg_type && exp_type ) {
+        assignment_type_t assignment_type = compiler_get_last_assignment_type(cc);
+        check_assignment_allowed_with_keywords_to_root(cc, expr, variable, assignment_type);
+
         // Since generic_types here are owned by the COMPILER, we do
         // not need (and in fact may not) delete it in this function:
         TYPETAB *volatile generic_types = cc->generic_types;
@@ -6396,8 +6856,10 @@ static void compiler_set_function_arguments_readonly( TNODE *funct_type )
 
     foreach_dnode( arg, arg_list ) {
 	TNODE *arg_type = dnode_type( arg );
+        int total_keyword_flags_for_arg = dnode_count_total_shared_state_keyword_flags(dnode_flags(arg));
 	if( tnode_is_reference( arg_type ) &&
-	    !tnode_is_immutable( arg_type )) {
+	    !tnode_is_immutable( arg_type ) &&
+            total_keyword_flags_for_arg == 0) {
 	    dnode_set_flags( arg, DF_IS_READONLY );
 	}
     }
@@ -7822,6 +8284,24 @@ static void compiler_compile_list_expression( COMPILER *cc,
     assert( *list_type_ptr == NULL );
 }
 
+static void compiler_set_top_expression_keywords_from_constructor(COMPILER *cc, DNODE *constructor_dnode)
+{
+    if(constructor_dnode) {
+        if(dnode_has_flags( constructor_dnode, DF_IS_MUTABLE )) {
+            enode_set_flags( cc->e_stack, EF_IS_MUTABLE );
+        }
+        // This may look weird, but local indicates self argument, and
+        // local allows us to ensure that newly constructed value is unaliased
+        if(dnode_has_flags( constructor_dnode, DF_IS_LOCAL )) {
+            enode_set_flags( cc->e_stack, EF_IS_UNALIASED );
+        }
+        // Relies on 'compiler_compile_alloc' call always setting 'compiler->e_stack'
+        // at top of stack as result of 'new A'
+        enode_set_flags( cc->e_stack, EF_IS_NEWLY_ALLOCATED_VALUE );
+    }
+}
+
+
 static COMPILER * volatile compiler;
 
 static cexception_t *px; /* parser exception */
@@ -7904,7 +8384,6 @@ static cexception_t *px; /* parser exception */
 %token _PROCEDURE
 %token _PROGRAM
 %token _RAISE
-%token _READONLY
 %token _REPEAT
 %token _RERAISE
 %token _RETURN
@@ -7922,6 +8401,15 @@ static cexception_t *px; /* parser exception */
 %token _VAR
 %token _WITH
 %token _WHILE
+
+/* Keywords for controlling the shared mutable state: */
+
+%token _MUTABLE
+%token _UNALIASED
+%token _IMMUTABLE
+%token _LOCAL
+%token _READONLY
+%token _FINAL
 
 %token __ASSIGN /* := */
 %token __INC    /* ++ */
@@ -7945,97 +8433,101 @@ static cexception_t *px; /* parser exception */
 %token <si> __REAL_CONST
 %token <si> __STRING_CONST
 
-%type <dnode> argument
-%type <dnode> argument_list
-%type <dnode> closure_var_declaration
-%type <dnode> closure_var_list_declaration
-%type <c>     constant_expression
-%type <i>     constant_integer_expression
-%type <dnode> constructor_definition
-%type <tnode> dimension_list
-%type <dnode> destructor_definition
-%type <dnode> enum_member
-%type <tnode> enum_member_list
-%type <i>     expression_list
-%type <dnode> field_designator
-%type <dnode> method_definition
-%type <dnode> module_argument
-%type <dnode> module_argument_list
-%type <dnode> module_list
-%type <i>     multivalue_function_call
-%type <i>     multivalue_expression_list
-%type <dnode> identifier
-%type <dnode> identifier_list
-%type <dnode> import_statement
-%type <si>     include_statement
-%type <i>     index_expression
-%type <tnode> inheritance_and_implementation_list
-%type <tlist> interface_identifier_list
-%type <si>     labeled_for
-%type <i>     lvalue_list
-%type <i>     md_array_allocator
-%type <dnode> module_import_identifier
-%type <dnode> module_parameter
-%type <dnode> module_parameter_list
-%type <dnode> operator_definition
-%type <si>     opt_as_identifier
-%type <si>     opt_base_class_constructor_name
-%type <i>     opt_base_class_initialisation
-%type <si>     opt_default_module_parameter
-%type <si>     opt_dot_name
-%type <si>     opt_identifier
-%type <tnode> opt_method_interface
-%type <i>     function_attributes
-%type <i>     function_or_procedure_keyword
-%type <i>     function_or_procedure_type_keyword
-%type <si>     opt_closure_initialisation_list
-%type <i>     opt_null_type_designator
-%type <tnode> opt_base_type
-%type <i>     opt_function_attributes
-%type <i>     opt_function_or_procedure_keyword
-%type <tlist> opt_implemented_interfaces
-%type <si>     opt_label
-%type <dnode> opt_module_arguments
-%type <dnode> opt_module_parameters
-%type <i>     opt_readonly
-%type <dnode> opt_retval_description_list
-%type <i>     opt_variable_declaration_keyword
-%type <dnode> module_name
-%type <dnode> raised_exception_identifier;
-%type <dnode> retval_description_list
-%type <i>     size_constant
-%type <tnode> struct_description
-%type <tnode> struct_or_class_body
-%type <tnode> interface_declaration_body
-%type <tnode> interface_type_placeholder
-%type <tnode> class_description
-%type <dnode> struct_field
-%type <tnode> struct_field_list
-%type <dnode> struct_operator
-%type <tnode> struct_operator_list
-%type <dnode> struct_var_declaration
-%type <dnode> interface_operator
-%type <tnode> interface_operator_list
-%type <tnode> compact_type_description
-%type <si>     type_declaration_name
-%type <tnode> type_identifier
-%type <tnode> opt_type_identifier
-%type <tnode> var_type_description
-%type <tnode> undelimited_or_structure_description
-%type <tnode> undelimited_type_description
-%type <tnode> delimited_type_description
-%type <tnode> type_binding
+%type <dnode>   argument
+%type <dnode>   argument_list
+%type <dnode>   closure_var_declaration
+%type <dnode>   closure_var_list_declaration
+%type <c>       constant_expression
+%type <i>       constant_integer_expression
+%type <dnode>   constructor_definition
+%type <tnode>   dimension_list
+%type <dnode>   destructor_definition
+%type <dnode>   enum_member
+%type <tnode>   enum_member_list
+%type <i>       expression_list
+%type <dnode>   field_designator
+%type <dnode>   method_definition
+%type <dnode>   module_argument
+%type <dnode>   module_argument_list
+%type <dnode>   module_list
+%type <i>       multivalue_function_call
+%type <i>       multivalue_expression_list
+%type <dnode>   identifier
+%type <dnode>   identifier_list
+%type <dnode>   import_statement
+%type <si>      include_statement
+%type <i>       index_expression
+%type <tnode>   inheritance_and_implementation_list
+%type <tlist>   interface_identifier_list
+%type <si>      labeled_for
+%type <i>       lvalue_list
+%type <i>       md_array_allocator
+%type <dnode>   module_import_identifier
+%type <dnode>   module_parameter
+%type <dnode>   module_parameter_list
+%type <dnode>   operator_definition
+%type <si>      opt_as_identifier
+%type <si>      opt_base_class_constructor_name
+%type <i>       opt_base_class_initialisation
+%type <si>      opt_default_module_parameter
+%type <si>      opt_dot_name
+%type <si>      opt_identifier
+%type <tnode>   opt_method_interface
+%type <i>       function_attributes
+%type <i>       function_or_procedure_keyword
+%type <i>       function_or_procedure_type_keyword
+%type <si>      opt_closure_initialisation_list
+%type <i>       opt_null_type_designator
+%type <tnode>   opt_base_type
+%type <i>       opt_function_attributes
+%type <i>       opt_function_or_procedure_keyword
+%type <tlist>   opt_implemented_interfaces
+%type <si>      opt_label
+%type <dnode>   opt_module_arguments
+%type <dnode>   opt_module_parameters
+%type <dnode>   opt_retval_description_list
+%type <i>       opt_variable_declaration_keyword
+%type <i>       opt_retval_declaration_keyword
+%type <i>       opt_method_self_declaration_keyword
+%type <i>       opt_constructor_self_declaration_keyword
+/* %type <i>       opt_struct_field_declaration_keyword */
+%type <dnode>   module_name
+%type <dnode>   raised_exception_identifier
+%type <dnode>   retval_description_list
+%type <i>       size_constant
+%type <tnode>   struct_description
+%type <tnode>   struct_or_class_body
+%type <tnode>   interface_declaration_body
+%type <tnode>   interface_type_placeholder
+%type <tnode>   class_description
+%type <dnode>   struct_field
+%type <tnode>   struct_field_list
+%type <dnode>   struct_operator
+%type <tnode>   struct_operator_list
+%type <dnode>   struct_var_declaration
+%type <dnode>   interface_operator
+%type <tnode>   interface_operator_list
+%type <tnode>   compact_type_description
+%type <si>      type_declaration_name
+%type <tnode>   type_identifier
+%type <tnode>   opt_type_identifier
+%type <tnode>   var_type_description
+%type <tnode>   undelimited_or_structure_description
+%type <tnode>   undelimited_type_description
+%type <tnode>   delimited_type_description
+%type <tnode>   type_binding
 %type <typetab> type_binding_list
-%type <anode> type_attribute
-%type <dnode> use_statement
-%type <dnode> variable_access_identifier
-%type <dnode> variable_access_for_indexing
-%type <i>     variable_declaration_keyword
-%type <dnode> variable_declarator_list
-%type <dnode> uninitialised_var_declarator_list
-%type <dnode> variable_declarator
-%type <dnode> for_variable_declaration
-%type <i>     exception_identifier_list
+%type <anode>   type_attribute
+%type <dnode>   use_statement
+%type <dnode>   variable_access_identifier
+%type <dnode>   variable_access_for_indexing
+%type <i>       variable_declaration_keyword
+/* %type <i>       struct_field_declaration_keyword */
+%type <dnode>   variable_declarator_list
+%type <dnode>   uninitialised_var_declarator_list
+%type <dnode>   variable_declarator
+%type <dnode>   for_variable_declaration
+%type <i>       exception_identifier_list
 
 %left __ARROW
 %right __ASSIGN '='
@@ -8546,6 +9038,28 @@ module_parameter
     {
         $$ = compiler_module_parameter_dnode( compiler, $2, $3, TK_OPERATOR, px );
     }
+;
+
+move_or_copy_to_root
+: '='
+{
+    compiler_push_assignment_type(compiler, get_assignment_type_to_root($<op>1));
+}
+;
+
+opt_move_or_copy_to_root
+: move_or_copy_to_root
+| /* empty */
+{
+    compiler_push_assignment_type(compiler, AT_COPY_TO_ROOT);
+}
+;
+
+move_or_copy_to_component
+: '='
+{
+    compiler_push_assignment_type(compiler, get_assignment_type_to_component($<op>1));
+}
 ;
 
 opt_default_module_parameter
@@ -9331,17 +9845,21 @@ incdec_statement
       }
   | lvalue __INC
       {
+          compiler_push_assignment_type(compiler, AT_MOVE_TO_COMPONENT);
 	  compiler_compile_dup( compiler, px );
 	  compiler_compile_ldi( compiler, px );
 	  compiler_compile_unop( compiler, "++", px );
 	  compiler_compile_sti( compiler, px );
+          compiler_pop_assignment_type(compiler);
       }
   | lvalue __DEC
       {
+          compiler_push_assignment_type(compiler, AT_MOVE_TO_COMPONENT);
 	  compiler_compile_dup( compiler, px );
 	  compiler_compile_ldi( compiler, px );
 	  compiler_compile_unop( compiler, "--", px );
 	  compiler_compile_sti( compiler, px );
+          compiler_pop_assignment_type(compiler);
       }
   ;
 
@@ -9453,7 +9971,11 @@ file_io_statement
       } 
     __LEFT_TO_RIGHT lvariable
       {
+          // FIXME: need to split this into lvalue and variable_access_identifier (but splitting causes shift/reduce conflicts)
+          // Is it move here?
+          compiler_push_assignment_type(compiler, AT_MOVE_TO_COMPONENT);
 	  compiler_compile_file_input_operator( compiler, px );
+          compiler_pop_assignment_type(compiler);
       }
 
   | file_io_statement __RIGHT_TO_LEFT expression
@@ -9473,9 +9995,21 @@ file_io_statement
   ;
 
 variable_declaration_keyword
-  : _VAR { $$ = 0; }
-  | _READONLY { $$ = 1; }
-  | _READONLY _VAR { $$ = 1; }
+  : _VAR { $$ = DF_IS_MUTABLE; }
+  | _READONLY { $$ = DF_IS_READONLY; }
+  | _READONLY _VAR { $$ = DF_IS_READONLY; }
+  | _MUTABLE { $$ = DF_IS_MUTABLE; }
+  | _MUTABLE _VAR { $$ = DF_IS_MUTABLE; }
+  | _UNALIASED { $$ = DF_IS_UNALIASED; }
+  | _UNALIASED _VAR { $$ = DF_IS_UNALIASED; }
+  | _IMMUTABLE { $$ = DF_IS_IMMUTABLE; }
+  | _IMMUTABLE _VAR { $$ = DF_IS_IMMUTABLE; }
+  | _LOCAL { $$ = DF_IS_LOCAL; }
+  | _LOCAL _VAR { $$ = DF_IS_LOCAL; }
+  | _LOCAL _READONLY { $$ = DF_IS_READLOCAL; }
+  | _LOCAL _READONLY _VAR { $$ = DF_IS_READLOCAL; }
+  | _FINAL { $$ = DF_IS_FINAL; }
+  | _FINAL variable_declaration_keyword { $$ |= DF_IS_FINAL; } // FIXME: This allows "final final var a;"
   ;
 
 opt_variable_declaration_keyword
@@ -9484,14 +10018,28 @@ opt_variable_declaration_keyword
       { $$ = 0; }
 ;
 
+/* struct_field_declaration_keyword
+  : _READONLY { $$ = DF_IS_READONLY; }
+  | _IMMUTABLE { $$ = DF_IS_IMMUTABLE; }
+  | _FINAL { $$ = DF_IS_FINAL; }
+  | _FINAL struct_field_declaration_keyword { $$ |= DF_IS_FINAL; } // FIXME: This allows "final final var a;"
+  ;
+
+opt_struct_field_declaration_keyword
+  : struct_field_declaration_keyword
+  | { $$ = 0; }
+; */
+
 variable_declaration
   : variable_declaration_keyword identifier ':' var_type_description
   {
-      int readonly = $1;
+      dnode_flag_t variable_keyword_flags = $1;
       DNODE *volatile identifier_dnode = $2;
       DNODE *volatile shared_dnode = NULL;
       TNODE *volatile type_tnode = $4;
       cexception_t inner;
+
+      compiler_check_keyword_not_used_with_value_type(variable_keyword_flags, type_tnode);
 
       cexception_guard( inner ) {
           if( tnode_kind( type_tnode ) == TK_NOMINAL ) {
@@ -9506,9 +10054,7 @@ variable_declaration
                                      &compiler->local_offset );
           shared_dnode = share_dnode( identifier_dnode );
           compiler_vartab_insert_named_vars( compiler, &shared_dnode, &inner );
-          if( readonly ) {
-              dnode_list_set_flags( identifier_dnode, DF_IS_READONLY );
-          }
+          dnode_list_set_flags( identifier_dnode, variable_keyword_flags );
           if( compiler->loops ) {
               compiler_compile_zero_out_stackcells( compiler, identifier_dnode,
                                                     &inner );
@@ -9528,28 +10074,29 @@ variable_declaration
   | variable_declaration_keyword 
     identifier ',' identifier_list ':' var_type_description
     {
-     int readonly = $1;
+     dnode_flag_t variable_keyword_flags = $1;
      DNODE *volatile identifier_dnode = $2;
      DNODE *volatile shared_dnode = NULL;
+     TNODE *volatile type_tnode = $6;
 
      identifier_dnode = dnode_append( identifier_dnode, $4 );
 
-     if( tnode_kind($6) == TK_NOMINAL ) {
+     compiler_check_keyword_not_used_with_value_type(variable_keyword_flags, type_tnode);
+
+     if( tnode_kind(type_tnode) == TK_NOMINAL ) {
          yyerrorf("cannot declare variables (starting with '%s') "
                   "of a nominal type '%s'",
-                  dnode_name(identifier_dnode), tnode_name($6));
+                  dnode_name(identifier_dnode), tnode_name(type_tnode));
      }
 
-     dnode_list_append_type( identifier_dnode, $6 );
+     dnode_list_append_type( identifier_dnode, type_tnode );
      dnode_list_assign_offsets( identifier_dnode, &compiler->local_offset );
 
      cexception_t inner;
      cexception_guard( inner ) {
          shared_dnode = share_dnode( identifier_dnode );
          compiler_vartab_insert_named_vars( compiler, &shared_dnode, &inner );
-         if( readonly ) {
-             dnode_list_set_flags( identifier_dnode, DF_IS_READONLY );
-         }
+         dnode_list_set_flags( identifier_dnode, variable_keyword_flags );
          if( compiler->loops ) {
              compiler_compile_zero_out_stackcells( compiler, identifier_dnode,
                                                    &inner );
@@ -9566,28 +10113,29 @@ variable_declaration
     }
 
   | variable_declaration_keyword
-    identifier ':' var_type_description initialiser
+    identifier ':' var_type_description move_or_copy_to_root expression
     {
-     int readonly = $1;
+     dnode_flag_t variable_keyword_flags = $1;
      DNODE *volatile var = $2;
      DNODE *volatile shared_dnode = NULL;
+     TNODE *volatile type_tnode = $4;
 
-     if( tnode_kind($4) == TK_NOMINAL ) {
+     compiler_check_keyword_not_used_with_value_type(variable_keyword_flags, type_tnode);
+
+     if( tnode_kind(type_tnode) == TK_NOMINAL ) {
          yyerrorf("cannot declare variable '%s' "
                   "of a nominal type '%s'",
-                  dnode_name(var), tnode_name($4));
+                  dnode_name(var), tnode_name(type_tnode));
      }
 
-     dnode_list_append_type( var, $4 );
+     dnode_list_append_type( var, type_tnode );
      dnode_list_assign_offsets( var, &compiler->local_offset );
 
      cexception_t inner;
      cexception_guard( inner ) {
          shared_dnode = share_dnode( var );
          compiler_vartab_insert_named_vars( compiler, &shared_dnode, &inner );
-         if( readonly ) {
-             dnode_list_set_flags( var, DF_IS_READONLY );
-         }
+         dnode_list_set_flags( var, variable_keyword_flags );
          compiler_compile_initialise_variable( compiler, var, &inner );
      }
      cexception_catch {
@@ -9597,33 +10145,35 @@ variable_declaration
      }
      delete_dnode( var );
      delete_dnode( shared_dnode );
+     compiler_pop_assignment_type(compiler);
     }
 
   | variable_declaration_keyword identifier ','
-    identifier_list ':' var_type_description '=' multivalue_expression_list
+    identifier_list ':' var_type_description move_or_copy_to_root multivalue_expression_list
     {
-     int readonly = $1;
+     dnode_flag_t variable_keyword_flags = $1;
      DNODE *volatile identifier_dnode = $2;
      DNODE *volatile shared_dnode = NULL;
+     TNODE *volatile type_tnode = $6;
      int expr_nr = $8;
 
-     if( tnode_kind($6) == TK_NOMINAL ) {
+     compiler_check_keyword_not_used_with_value_type(variable_keyword_flags, type_tnode);
+
+     if( tnode_kind(type_tnode) == TK_NOMINAL ) {
          yyerrorf("cannot declare variables (starting with '%s') "
                   "of a nominal type '%s'",
-                  dnode_name(identifier_dnode), tnode_name($6));
+                  dnode_name(identifier_dnode), tnode_name(type_tnode));
      }
 
      identifier_dnode = dnode_append( identifier_dnode, $4 );
-     dnode_list_append_type( identifier_dnode, $6 );
+     dnode_list_append_type( identifier_dnode, type_tnode );
      dnode_list_assign_offsets( identifier_dnode, &compiler->local_offset );
 
      cexception_t inner;
      cexception_guard( inner ) {
          shared_dnode = share_dnode( identifier_dnode );
          compiler_vartab_insert_named_vars( compiler, &shared_dnode, px );
-         if( readonly ) {
-             dnode_list_set_flags( identifier_dnode, DF_IS_READONLY );
-         }
+         dnode_list_set_flags( identifier_dnode, variable_keyword_flags );
          {
              DNODE *var;
              DNODE *lst = identifier_dnode;
@@ -9657,10 +10207,11 @@ variable_declaration
      }
      delete_dnode( identifier_dnode );
      delete_dnode( shared_dnode );
+     compiler_pop_assignment_type(compiler);
     }
 
   | variable_declaration_keyword identifier ','
-    identifier_list ':' var_type_description '=' simple_expression
+    identifier_list ':' var_type_description move_or_copy_to_root simple_expression
     {
         yyerrorf( "need more than one expression to initialise %d variables",
                   dnode_list_length( $4 ) + 1 );
@@ -9669,21 +10220,25 @@ variable_declaration
         dnode_list_append_type( $2, $6 );
         dnode_list_assign_offsets( $2, &compiler->local_offset );
         compiler_vartab_insert_named_vars( compiler, &$2, px );
+        compiler_pop_assignment_type(compiler);
     }
 
   | variable_declaration_keyword var_type_description variable_declarator_list
       {
-        int readonly = $1;
+        dnode_flag_t variable_keyword_flags = $1;
+        TNODE *volatile type_tnode = $2;
         DNODE *volatile var_list_dnode = $3;
         DNODE *volatile shared_dnode = NULL;
 
-        if( tnode_kind($2) == TK_NOMINAL ) {
+        compiler_check_keyword_not_used_with_value_type(variable_keyword_flags, type_tnode);
+
+        if( tnode_kind(type_tnode) == TK_NOMINAL ) {
             yyerrorf("cannot declare variables (starting with '%s') "
                      "of a nominal type '%s'",
-                     dnode_name(var_list_dnode), tnode_name($2));
+                     dnode_name(var_list_dnode), tnode_name(type_tnode));
         }
 
-	dnode_list_append_type( var_list_dnode, $2 );
+	dnode_list_append_type( var_list_dnode, type_tnode );
 	dnode_list_assign_offsets( var_list_dnode, &compiler->local_offset );
 
         cexception_t inner;
@@ -9691,9 +10246,7 @@ variable_declaration
             shared_dnode = share_dnode( var_list_dnode );
             compiler_vartab_insert_named_vars( compiler, &shared_dnode,
                                                &inner );
-            if( readonly ) {
-                dnode_list_set_flags( var_list_dnode, DF_IS_READONLY );
-            }
+            dnode_list_set_flags( var_list_dnode, variable_keyword_flags );
             if( compiler->loops ) {
                 compiler_compile_zero_out_stackcells( compiler, var_list_dnode,
                                                       &inner );
@@ -9711,17 +10264,19 @@ variable_declaration
         delete_dnode( shared_dnode );
       }
 
-  | variable_declaration_keyword identifier initialiser
+  | variable_declaration_keyword identifier move_or_copy_to_root expression
     {
      TNODE *expr_type = compiler->e_stack ?
 	 enode_type( compiler->e_stack ) : NULL;
-     int readonly = $1;
+     dnode_flag_t variable_keyword_flags = $1;
      DNODE *volatile var = $2;
      DNODE *volatile shared_var = NULL;
      DNODE *volatile shared_args = NULL;
      DNODE *volatile shared_retvals = NULL;
      TNODE *volatile shared_base = NULL;
      TNODE *volatile returned_type = NULL;
+
+     compiler_check_keyword_not_used_with_value_type(variable_keyword_flags, expr_type);
 
      type_kind_t expr_type_kind = expr_type ?
          tnode_kind( expr_type ) : TK_NONE;
@@ -9751,9 +10306,7 @@ variable_declaration
 
          shared_var = share_dnode( var );
          compiler_vartab_insert_named_vars( compiler, &shared_var, &inner );
-         if( readonly ) {
-             dnode_list_set_flags( var, DF_IS_READONLY );
-         }
+         dnode_list_set_flags( var, variable_keyword_flags );
          compiler_compile_initialise_variable( compiler, var, &inner );
      }
      cexception_finally (
@@ -9764,6 +10317,8 @@ variable_declaration
              delete_dnode( shared_retvals );
              delete_tnode( shared_base );
              delete_tnode( returned_type );
+
+             compiler_pop_assignment_type(compiler);
          },
          {
              cexception_reraise( inner, px );
@@ -9772,9 +10327,9 @@ variable_declaration
     }
  
  | variable_declaration_keyword identifier ','
-    identifier_list '=' multivalue_expression_list
+    identifier_list move_or_copy_to_root multivalue_expression_list
     {
-     int readonly = $1;
+     dnode_flag_t variable_keyword_flags = $1;
      DNODE *volatile ident_dnode = $2;
      DNODE *volatile shared_dnode = NULL;
      DNODE *volatile shared_args = NULL;
@@ -9788,9 +10343,7 @@ variable_declaration
          dnode_list_assign_offsets( ident_dnode, &compiler->local_offset );
          shared_dnode = share_dnode( ident_dnode );
          compiler_vartab_insert_named_vars( compiler, &shared_dnode, &inner );
-         if( readonly ) {
-             dnode_list_set_flags( ident_dnode, DF_IS_READONLY );
-         }
+         dnode_list_set_flags( ident_dnode, variable_keyword_flags );
          {
              DNODE *var;
              DNODE *lst = ident_dnode;
@@ -9835,6 +10388,9 @@ variable_declaration
                      expr_type = compiler->e_stack ?
                          share_tnode( enode_type( compiler->e_stack )) : NULL;
                  }
+
+                 compiler_check_keyword_not_used_with_value_type(variable_keyword_flags, expr_type);
+
                  dnode_append_type( var, expr_type );
                  expr_type = NULL;
                  if( len <= expr_nr )
@@ -9850,6 +10406,7 @@ variable_declaration
              delete_dnode( shared_retvals );
              delete_tnode( shared_base );
              delete_tnode( expr_type );
+             compiler_pop_assignment_type(compiler);
          },
          {
              cexception_reraise( inner, px );
@@ -10237,13 +10794,11 @@ control_statement
       {
           char *volatile loop_label =
               obtain_string_from_strpool( compiler->strpool, $1 );
-          int readonly = $2;
+          dnode_flag_t variable_keyword_flags = $2;
 
           cexception_t inner;
           cexception_guard( inner ) {
-              if( readonly ) {
-                  dnode_set_flags( $3, DF_IS_READONLY );
-              }
+              dnode_set_flags( $3, variable_keyword_flags );
               compiler_push_loop( compiler, loop_label, 2, &inner );
               dnode_set_flags( compiler->loops, DF_LOOP_HAS_VAL );
           }
@@ -10313,13 +10868,11 @@ control_statement
       {
           char *volatile loop_label =
               obtain_string_from_strpool( compiler->strpool, $1 );
-          int readonly = $2;
+          dnode_flag_t variable_keyword_flags = $2;
 
           cexception_t inner;
           cexception_guard( inner ) {
-              if( readonly ) {
-                  dnode_set_flags( $3, DF_IS_READONLY );
-              }
+              dnode_set_flags( $3, variable_keyword_flags );
               compiler_push_loop( compiler, loop_label,
                                   /* ncounters = */ 1, &inner );
               dnode_set_flags( compiler->loops, DF_LOOP_HAS_VAL );
@@ -10341,9 +10894,7 @@ control_statement
         ssize_t neg_element_size = -1;
         ssize_t zero = 0;
 
-        if( enode_has_flags( compiler->e_stack, EF_IS_READONLY )) {
-	    dnode_set_flags( loop_counter_var, DF_IS_READONLY );
-        }
+        enode_append_to_dnode_keyword_flags(compiler->e_stack, loop_counter_var);
 
         /* stack now: ..., array_current_ptr */
         if( element_type ) {
@@ -10398,12 +10949,13 @@ control_statement
       }
      loop_body
       {
-	int readonly = $2;
+	dnode_flag_t variable_keyword_flags = $2;
 	DNODE *loop_counter_var = $3;
+        dnode_set_flags( loop_counter_var, variable_keyword_flags );
         /* stack now: ..., array_current_ptr */
 
         /* Store the the loop variable back into the current array element: */
-        if( !readonly ) {
+        if( dnode_has_flags(loop_counter_var, DF_IS_MUTABLE | DF_IS_UNALIASED | DF_IS_LOCAL) ) {
             TNODE *aggregate_expression_type = enode_type( compiler->e_stack );
             TNODE *element_type = 
                 aggregate_expression_type ?
@@ -10463,6 +11015,8 @@ control_statement
       }
     expression
       {
+        // FIXME: need to detect if it's copy to root or copy to component
+        compiler_push_assignment_type(compiler, AT_COPY_TO_COMPONENT);
         /* stack now:
            ..., lvariable_address, array_last_ptr */
         ssize_t neg_element_size = -1;
@@ -10486,6 +11040,7 @@ control_statement
         compiler_make_stack_top_addressof( compiler, px );
         compiler_compile_ldi( compiler, px );
         compiler_compile_sti( compiler, px );
+        compiler_pop_assignment_type(compiler);
       }
      loop_body
       {
@@ -10520,13 +11075,11 @@ control_statement
       {
           char *volatile loop_label =
               obtain_string_from_strpool( compiler->strpool, $1 );
-	int readonly = $3;
+	dnode_flag_t variable_keyword_flags = $3;
 
         cexception_t inner;
         cexception_guard( inner ) {
-            if( readonly ) {
-                dnode_set_flags( $4, DF_IS_READONLY );
-            }
+            dnode_set_flags( $4, variable_keyword_flags );
             compiler_push_loop( compiler, loop_label,
                                 /* ncounters = */ 1, &inner );
             dnode_set_flags( compiler->loops, DF_LOOP_HAS_VAL );
@@ -10548,9 +11101,7 @@ control_statement
         ssize_t neg_element_size = -1;
         ssize_t zero = 0;
 
-        if( enode_has_flags( compiler->e_stack, EF_IS_READONLY )) {
-	    dnode_set_flags( loop_counter_var, DF_IS_READONLY );
-        }
+        enode_append_to_dnode_keyword_flags(compiler->e_stack, loop_counter_var);
 
         /* stack now: ..., array_current_ptr */
         if( element_type ) {
@@ -10602,12 +11153,13 @@ control_statement
       }
      loop_body
       {
-	int readonly = $3;
+        dnode_flag_t variable_keyword_flags = $3;
 	DNODE *loop_counter_var = $4;
+        dnode_set_flags( loop_counter_var, variable_keyword_flags );
         /* stack now: ..., array_current_ptr */
 
         /* Store the the loop variable back into the current array element: */
-        if( !readonly ) {
+        if( dnode_has_flags(loop_counter_var, DF_IS_MUTABLE | DF_IS_UNALIASED | DF_IS_LOCAL) ) {
             TNODE *aggregate_expression_type = enode_type( compiler->e_stack );
             TNODE *element_type = 
                 aggregate_expression_type ?
@@ -11830,22 +12382,56 @@ struct_var_declaration
       {
        $$ = dnode_list_append_type( $1, $3 );
       }
-
   | _VAR identifier_list ':' var_type_description
       {
-       $$ = dnode_list_append_type( $2, $4 );
+        $$ = dnode_list_append_type( $2, $4 );
       }
-
-  | _VAR var_type_description uninitialised_var_declarator_list
+      // FIXME: figure out how to use 'opt_struct_field_declaration_keyword' rule without causing shift/reduce conflicts
+  | _VAR _READONLY identifier_list ':' var_type_description
       {
-        $$ = dnode_list_append_type( $3, $2 );
+        dnode_flag_t variable_keyword_flags = DF_IS_READONLY;
+        DNODE *identifier_dnode = $3;
+        TNODE *type_tnode = $5;
+        dnode_list_set_flags( identifier_dnode, variable_keyword_flags );
+        compiler_check_keyword_not_used_with_value_type(variable_keyword_flags, type_tnode);
+        $$ = dnode_list_append_type( identifier_dnode, type_tnode );
+      }
+  | _VAR _IMMUTABLE identifier_list ':' var_type_description
+      {
+        dnode_flag_t variable_keyword_flags = DF_IS_IMMUTABLE;
+        DNODE *identifier_dnode = $3;
+        TNODE *type_tnode = $5;
+        dnode_list_set_flags( identifier_dnode, variable_keyword_flags );
+        compiler_check_keyword_not_used_with_value_type(variable_keyword_flags, type_tnode);
+        $$ = dnode_list_append_type( identifier_dnode, type_tnode );
       }
 
   | var_type_description uninitialised_var_declarator_list
       {
         $$ = dnode_list_append_type( $2, $1 );
       }
-
+  | _VAR var_type_description uninitialised_var_declarator_list
+      {
+        $$ = dnode_list_append_type( $3, $2 );
+      }
+  | _VAR _READONLY var_type_description uninitialised_var_declarator_list
+      {
+        dnode_flag_t variable_keyword_flags = DF_IS_READONLY;
+        DNODE *identifier_dnode = $4;
+        TNODE *type_tnode = $3;
+        dnode_list_set_flags( identifier_dnode, variable_keyword_flags );
+        compiler_check_keyword_not_used_with_value_type(variable_keyword_flags, type_tnode);
+        $$ = dnode_list_append_type( identifier_dnode, type_tnode );
+      }
+  | _VAR _IMMUTABLE var_type_description uninitialised_var_declarator_list
+      {
+        dnode_flag_t variable_keyword_flags = DF_IS_IMMUTABLE;
+        DNODE *identifier_dnode = $4;
+        TNODE *type_tnode = $3;
+        dnode_list_set_flags( identifier_dnode, variable_keyword_flags );
+        compiler_check_keyword_not_used_with_value_type(variable_keyword_flags, type_tnode);
+        $$ = dnode_list_append_type( identifier_dnode, type_tnode );
+      }
   ;
 
 size_constant
@@ -12539,24 +13125,29 @@ lvalue_list
 ;
 
 assignment_statement
-  : variable_access_identifier '=' expression
+  : variable_access_identifier move_or_copy_to_root expression
       {
 	  compiler_compile_store_variable( compiler, $1, px );
+          compiler_pop_assignment_type(compiler);
           delete_dnode( $1 );
       }
-  | lvalue '=' expression
+
+  // Is it correct to assume assignment to component?
+  | lvalue move_or_copy_to_component expression
       {
 	  compiler_compile_sti( compiler, px );
+          compiler_pop_assignment_type(compiler);
       }
 
   | lvalue ',' 
       {
 	  compiler_push_thrcode( compiler, px );
       }
-    lvalue_list '=' multivalue_expression_list
+    lvalue_list move_or_copy_to_component multivalue_expression_list
       {
 	  compiler_compile_multiple_assignment( compiler, $4+1, $4, $6, px );
 	  compiler_compile_sti( compiler, px );
+          compiler_pop_assignment_type(compiler);
       }
 
   | __IDENTIFIER ',' 
@@ -13254,14 +13845,15 @@ opt_actual_argument_list
   ;
 
 actual_argument_list
-  : expression
+  : opt_move_or_copy_to_root expression
       {
 	compiler_convert_function_argument( compiler, px );
+        compiler_pop_assignment_type(compiler);
       }
-  | __IDENTIFIER 
+  | opt_move_or_copy_to_root __IDENTIFIER __THICK_ARROW
       {
           char *argument_name =
-              obtain_string_from_strpool( compiler->strpool, $1 );
+              obtain_string_from_strpool( compiler->strpool, $2 );
           TNODE *current_function_type =
               compiler->current_call ?
               dnode_type( compiler->current_call ) : NULL;
@@ -13278,23 +13870,26 @@ actual_argument_list
           }
           freex( argument_name );
       }
-   __THICK_ARROW expression
+   expression
       {
 	compiler_convert_function_argument( compiler, px );
+        compiler_pop_assignment_type(compiler);
       }
-  | actual_argument_list ',' expression
+  | actual_argument_list ',' opt_move_or_copy_to_root expression
       {
 	compiler_convert_function_argument( compiler, px );
+        compiler_pop_assignment_type(compiler);
       }
-  | actual_argument_list ',' __IDENTIFIER
+  | actual_argument_list ',' opt_move_or_copy_to_root __IDENTIFIER
       {
-          char *ident = obtain_string_from_strpool( compiler->strpool, $3 );
+          char *ident = obtain_string_from_strpool( compiler->strpool, $4 );
 	  compiler_emit_default_arguments( compiler, ident, px );
           freex( ident );
       }
     __THICK_ARROW expression
       {
 	  compiler_convert_function_argument( compiler, px );
+          compiler_pop_assignment_type(compiler);
       }
   ;
 
@@ -13477,6 +14072,22 @@ null_expression
       }
   ;
 
+opt_constructor_self_declaration_keyword
+  : _MUTABLE { $$ = DF_IS_MUTABLE; }
+  | _LOCAL { $$ = DF_IS_LOCAL; }
+  | /* empty */ { $$ = DF_IS_LOCAL; }
+  ;
+
+opt_method_self_declaration_keyword
+  : _READONLY { $$ = DF_IS_READONLY; }
+  | _MUTABLE { $$ = DF_IS_MUTABLE; }
+  | _UNALIASED { $$ = DF_IS_UNALIASED; }
+  | _IMMUTABLE { $$ = DF_IS_IMMUTABLE; }
+  | _LOCAL { $$ = DF_IS_LOCAL; }
+  | _LOCAL _READONLY { $$ = DF_IS_READLOCAL; }
+  | /* empty */ { $$ = DF_IS_MUTABLE; }
+  ;
+
 opt_closure_initialisation_list
 : __IDENTIFIER '{' closure_initialisation_list opt_semicolon '}'
 {
@@ -13497,20 +14108,16 @@ closure_var_declaration
   : opt_variable_declaration_keyword
     identifier ':' var_type_description
       {
-       int readonly = $1;
-       if( readonly ) {
-           dnode_list_set_flags( $2, DF_IS_READONLY );
-       }
+       dnode_flag_t variable_keyword_flags = $1;
+       dnode_list_set_flags( $2, variable_keyword_flags );
        $$ = dnode_list_append_type( $2, $4 );
       }
 
   | opt_variable_declaration_keyword
     var_type_description variable_declarator
       {
-        int readonly = $1;
-        if( readonly ) {
-            dnode_list_set_flags( $3, DF_IS_READONLY );
-        }
+        dnode_flag_t variable_keyword_flags = $1;
+        dnode_list_set_flags( $3, variable_keyword_flags );
         $$ = dnode_list_append_type( $3, $2 );
       }
 
@@ -13520,11 +14127,9 @@ closure_var_list_declaration
   : opt_variable_declaration_keyword
     identifier ',' identifier_list ':' var_type_description
       {
-       int readonly = $1;
+       dnode_flag_t variable_keyword_flags = $1;
        DNODE *variables = dnode_append( $2, $4 );
-       if( readonly ) {
-           dnode_list_set_flags( variables, DF_IS_READONLY );
-       }
+       dnode_list_set_flags( variables, variable_keyword_flags );
        $$ = dnode_list_append_type( variables, $6 );
       }
 
@@ -13532,11 +14137,9 @@ closure_var_list_declaration
     var_type_description
     variable_declarator ',' uninitialised_var_declarator_list
       {
-        int readonly = $1;
+        dnode_flag_t variable_keyword_flags = $1;
         DNODE *variables = dnode_append( $3, $5 );
-        if( readonly ) {
-            dnode_list_set_flags( variables, DF_IS_READONLY );
-        }
+        dnode_list_set_flags( variables, variable_keyword_flags );
         $$ = dnode_list_append_type( variables, $2 );
       }
 
@@ -13647,12 +14250,9 @@ closure_initialisation
 
 | opt_variable_declaration_keyword identifier
 {
-    int readonly = $1;
+    dnode_flag_t variable_keyword_flags = $1;
     DNODE *closure_var = $2;
-
-    if( readonly ) {
-        dnode_list_set_flags( closure_var, DF_IS_READONLY );
-    }
+    dnode_list_set_flags( closure_var, variable_keyword_flags );
 }
  '=' expression
 {
@@ -13693,12 +14293,9 @@ closure_initialisation
 | opt_variable_declaration_keyword identifier ','
   identifier_list
 {
-    int readonly = $1;
+    dnode_flag_t variable_keyword_flags = $1;
     DNODE *closure_var_list = dnode_append( $2, $4 );
-
-    if( readonly ) {
-        dnode_list_set_flags( closure_var_list, DF_IS_READONLY );
-    }
+    dnode_list_set_flags( closure_var_list, variable_keyword_flags );
 
     compiler_emit( compiler, px, "\tc\n", RTOR );
 }
@@ -14382,11 +14979,9 @@ array_expression
   
   | '[' labeled_for variable_declaration_keyword for_variable_declaration
     {
+        dnode_flag_t variable_keyword_flags = $3;
         char *label = obtain_string_from_strpool( compiler->strpool, $2 );
-        int readonly = $3;
-	if( readonly ) {
-	    dnode_set_flags( $4, DF_IS_READONLY );
-	}
+        dnode_set_flags( $4, variable_keyword_flags );
 	compiler_push_loop( compiler, label, 2, px );
 	dnode_set_flags( compiler->loops, DF_LOOP_HAS_VAL );
         freex( label );
@@ -14496,11 +15091,9 @@ array_expression
 
   | '[' labeled_for variable_declaration_keyword for_variable_declaration
     {
+        dnode_flag_t variable_keyword_flags = $3;
         char *label = obtain_string_from_strpool( compiler->strpool, $2 );
-	int readonly = $3;
-	if( readonly ) {
-	    dnode_set_flags( $4, DF_IS_READONLY );
-	}
+        dnode_set_flags( $4, variable_keyword_flags );
 	compiler_push_loop( compiler, /* loop_label = */ label,
                             /* ncounters = */ 1, px );
 	dnode_set_flags( compiler->loops, DF_LOOP_HAS_VAL );
@@ -14514,9 +15107,7 @@ array_expression
             aggregate_expression_type ?
             tnode_element_type( aggregate_expression_type ) : NULL;
 
-        if( enode_has_flags( compiler->e_stack, EF_IS_READONLY )) {
-	    dnode_set_flags( loop_counter_var, DF_IS_READONLY );
-        }
+        enode_append_to_dnode_keyword_flags(compiler->e_stack, loop_counter_var);
 
         if( element_type ) {
             if( dnode_type( loop_counter_var ) == NULL ) {
@@ -15136,6 +15727,8 @@ generator_new
               constructor_dnode = $2 ? tnode_default_constructor( $2 ) : NULL;
 
               if( constructor_dnode ) {
+                  compiler_set_top_expression_keywords_from_constructor(compiler, constructor_dnode);
+
                   /* --- function (constructor) call generation starts here: */
 
                   compiler_push_current_interface_nr( compiler, &inner );
@@ -15193,16 +15786,18 @@ generator_new
               shared_tnode = share_tnode( type_tnode );
               compiler_compile_alloc( compiler, &shared_tnode, &inner );
 
+              constructor_dnode = type_tnode ?
+                  tnode_lookup_constructor( type_tnode, constructor_name ) :
+                  NULL;
+
+              compiler_set_top_expression_keywords_from_constructor(compiler, constructor_dnode);
+
               /* --- function call generation starts here: */
 
               compiler_push_current_interface_nr( compiler, &inner );
               compiler_push_current_call( compiler, &inner );
 
               compiler->current_interface_nr = 0;
-
-              constructor_dnode = type_tnode ?
-                  tnode_lookup_constructor( type_tnode, constructor_name ) :
-                  NULL;
 
               constructor_tnode = constructor_dnode ?
                   dnode_type( constructor_dnode ) : NULL;
@@ -15497,35 +16092,41 @@ indexed_lvalue
 field_access
   : variable_access_identifier '.' __IDENTIFIER
       {
+        DNODE *variable = $1;
        DNODE *volatile field = NULL;
        char *field_name = obtain_string_from_strpool( compiler->strpool, $3 );
 
-       if( compiler_dnode_is_reference( compiler, $1 )) {
-	   compiler_compile_load_variable_value( compiler, $1, px );
+       if( compiler_dnode_is_reference( compiler, variable )) {
+	   compiler_compile_load_variable_value( compiler, variable, px );
        } else {
-           compiler_compile_load_variable_address( compiler, $1, px );
+           compiler_compile_load_variable_address( compiler, variable, px );
        }
+       enode_set_dnode_variable( compiler->e_stack, variable );
        field = compiler_share_dnode_making_stack_top_field_type
            (compiler, field_name);
+       compiler_change_enode_keyword_from_field_keyword(compiler->e_stack, field);
+       
        compiler_make_stack_top_addressof( compiler, px );
        if( field && dnode_offset( field ) != 0 ) {
 	   ssize_t field_offset = dnode_offset( field );
 	   compiler_emit( compiler, px, "\tce\n", OFFSET, &field_offset );
        }
        freex( field_name );
-       delete_dnode( $1 );
+       delete_dnode( variable );
        delete_dnode( field );
       }
   | lvalue '.' __IDENTIFIER
       {
        DNODE *volatile field = NULL;
        char *field_name = obtain_string_from_strpool( compiler->strpool, $3 );
-
        if( compiler_stack_top_base_is_reference( compiler )) {
 	   compiler_compile_ldi( compiler, px );
        }
+       
        field = compiler_share_dnode_making_stack_top_field_type
            (compiler, field_name);
+       compiler_change_enode_keyword_from_field_keyword(compiler->e_stack, field);
+       
        compiler_make_stack_top_addressof( compiler, px );
        if( field && dnode_offset( field ) != 0 ) {
 	   ssize_t field_offset = dnode_offset( field );
@@ -15544,10 +16145,16 @@ assignment_expression
        compiler_compile_sti( compiler, px );
       }
 
-  | variable_access_identifier '=' expression
+  // FIXME: can't replace this with move_or_copy_to_root for some reason due to s/r conflicts
+  | variable_access_identifier '='
+      {
+       compiler_push_assignment_type(compiler, get_assignment_type_to_root($<op>2));
+      }
+  expression
       {
        compiler_compile_dup( compiler, px );
        compiler_compile_store_variable( compiler, $1, px );
+       compiler_pop_assignment_type(compiler);
        delete_dnode( $1 );
       }
 
@@ -15729,97 +16336,100 @@ argument_list
     { $$ = NULL; }
   ;
 
-opt_readonly
-  : _READONLY
-    { $$ = 1; }
-  |
-    { $$ = 0; }
-  ;
-
 argument
-  : opt_readonly identifier_list ':' var_type_description
+  : opt_variable_declaration_keyword identifier_list ':' var_type_description
     {
-        if( tnode_kind($4) == TK_NOMINAL ) {
+        dnode_flag_t variable_keyword_flags = $1;
+        TNODE *volatile type_tnode = $4;
+
+        compiler_check_keyword_not_used_with_value_type(variable_keyword_flags, type_tnode);
+
+        if( tnode_kind(type_tnode) == TK_NOMINAL ) {
             yyerrorf("cannot declare parameters (starting with '%s') "
                      "of a nominal type '%s'",
-                     dnode_name($2), tnode_name($4));
+                     dnode_name($2), tnode_name(type_tnode));
         }
 
-	$$ = dnode_list_append_type( $2, $4 );
-	if( $1 ) {
-	    dnode_list_set_flags( $2, DF_IS_READONLY );
-	}
+	$$ = dnode_list_append_type( $2, type_tnode );
+        dnode_list_set_flags( $2, variable_keyword_flags );
     }
 
-  | opt_readonly identifier_list ':' var_type_description
+  | opt_variable_declaration_keyword identifier_list ':' var_type_description
         '=' constant_expression
     {
+        dnode_flag_t variable_keyword_flags = $1;
+        TNODE *volatile type_tnode = $4;
 	DNODE *arg;
 
-        if( tnode_kind($4) == TK_NOMINAL ) {
+        compiler_check_keyword_not_used_with_value_type(variable_keyword_flags, type_tnode);
+
+        if( tnode_kind(type_tnode) == TK_NOMINAL ) {
             yyerrorf("cannot declare parameters (starting with '%s') "
                      "of a nominal type '%s'",
-                     dnode_name($2), tnode_name($4));
+                     dnode_name($2), tnode_name(type_tnode));
         }
 
-	$$ = dnode_list_append_type( $2, $4 );
+	$$ = dnode_list_append_type( $2, type_tnode );
 	foreach_dnode( arg, $2 ) {
 	    const_value_t val = make_zero_const_value();
 	    const_value_copy( &val, &$6, px );
 	    compiler_check_default_value_compatibility( arg, &val );
 	    dnode_set_value( arg, &val );
 	    dnode_set_flags( arg, DF_HAS_INITIALISER );
-	    if( $1 ) {
-		dnode_set_flags( arg, DF_IS_READONLY );
-	    }
+            dnode_set_flags( arg, variable_keyword_flags );
 	}
         const_value_free( &$6 );
     }
 
-  | opt_readonly var_type_description uninitialised_var_declarator_list
+  | opt_variable_declaration_keyword var_type_description uninitialised_var_declarator_list
       {
-        if( tnode_kind($2) == TK_NOMINAL ) {
+        dnode_flag_t variable_keyword_flags = $1;
+        TNODE *volatile type_tnode = $2;
+
+        compiler_check_keyword_not_used_with_value_type(variable_keyword_flags, type_tnode);
+
+        if( tnode_kind(type_tnode) == TK_NOMINAL ) {
             DNODE *param;
             foreach_dnode (param, $3) {
                 if( !dnode_is_array( param )) {
                     yyerrorf("cannot declare parameters (starting with '%s') "
                              "of a nominal type '%s'",
-                             dnode_name(param), tnode_name($2));
+                             dnode_name(param), tnode_name(type_tnode));
                     break;
                 }
             }
         }
-	$$ = dnode_list_append_type( $3, $2 );
-	if( $1 ) {
-	    dnode_list_set_flags( $3, DF_IS_READONLY );
-	}
+	$$ = dnode_list_append_type( $3, type_tnode );
+        dnode_list_set_flags( $3, variable_keyword_flags );
       }
 
-  | opt_readonly var_type_description variable_declarator
-        '=' constant_expression
+  | opt_variable_declaration_keyword var_type_description variable_declarator
+      '=' constant_expression
       {
-        if( tnode_kind($2) == TK_NOMINAL ) {
+        dnode_flag_t variable_keyword_flags = $1;
+        TNODE *volatile type_tnode = $2;
+
+        compiler_check_keyword_not_used_with_value_type(variable_keyword_flags, type_tnode);
+
+        if( tnode_kind(type_tnode) == TK_NOMINAL ) {
             yyerrorf("cannot declare parameters (starting with '%s') "
                      "of a nominal type '%s'",
-                     dnode_name($3), tnode_name($2));
+                     dnode_name($3), tnode_name(type_tnode));
         }
-        $$ = dnode_list_append_type( $3, $2 );
+        $$ = dnode_list_append_type( $3, type_tnode );
 	compiler_check_default_value_compatibility( $3, &$5 );
 	dnode_set_value( $3, &$5 );
 	dnode_set_flags( $3, DF_HAS_INITIALISER );
-	if( $1 ) {
-	    dnode_set_flags( $3, DF_IS_READONLY );
-	}
+        dnode_set_flags( $3, variable_keyword_flags );
       }
 
-  | opt_readonly __IDENTIFIER
+  | opt_variable_declaration_keyword __IDENTIFIER
       {
+          dnode_flag_t variable_keyword_flags = $1;
           char *ident = obtain_string_from_strpool( compiler->strpool, $2 );
 	  $$ = new_dnode_name( ident, px );
 	  dnode_append_type( $$, new_tnode_ignored( px ));
-	  if( $1 ) {
-	      dnode_list_set_flags( $$, DF_IS_READONLY );
-	  }
+          dnode_list_set_flags( $$, variable_keyword_flags );
           freex( ident );
       }
   ;
@@ -16024,22 +16634,32 @@ function_or_operator_body
   }
   ;
 
+opt_retval_declaration_keyword
+  : _READONLY { $$ = DF_IS_READONLY; }
+  | _MUTABLE { $$ = DF_IS_MUTABLE; }
+  | _UNALIASED { $$ = DF_IS_UNALIASED; }
+  | _IMMUTABLE { $$ = DF_IS_IMMUTABLE; }
+  | _LOCAL { $$ = DF_IS_LOCAL; }
+  | _LOCAL _READONLY { $$ = DF_IS_READLOCAL; }
+  | /* empty */ { $$ = DF_IS_MUTABLE; }
+  ;
+
 retval_description_list
-  : var_type_description 
+  : opt_retval_declaration_keyword var_type_description 
       {
-          if( tnode_kind($1) == TK_NOMINAL ) {
+          if( tnode_kind($2) == TK_NOMINAL ) {
               yyerrorf("cannot return value of a nominal type '%s'",
-                       tnode_name($1));
+                       tnode_name($2));
           }
-          $$ = new_dnode_return_value( $1, px );
+          $$ = new_dnode_return_value( $2, $1, px );
       }
-  | retval_description_list ',' var_type_description
+  | retval_description_list ',' opt_retval_declaration_keyword var_type_description
       {
-          if( tnode_kind($3) == TK_NOMINAL ) {
+          if( tnode_kind($4) == TK_NOMINAL ) {
               yyerrorf("cannot return value of a nominal type '%s'",
-                       tnode_name($3));
+                       tnode_name($4));
           }
-          $$ = dnode_append( $1, new_dnode_return_value( $3, px ));
+          $$ = dnode_append( $1, new_dnode_return_value( $4, $3, px ));
       }
   ;
 
@@ -16159,7 +16779,7 @@ opt_method_interface
 ;
 
 method_header
-  : opt_function_attributes function_code_start _METHOD
+  : opt_function_attributes opt_method_self_declaration_keyword function_code_start _METHOD
     __IDENTIFIER opt_method_interface '(' argument_list ')'
     opt_retval_description_list
         {
@@ -16169,16 +16789,18 @@ method_header
           DNODE *volatile self_dnode = NULL;
           TNODE *current_class = compiler->current_type;;
           char *method_name =
-              obtain_string_from_strpool( compiler->strpool, $4 );
-          TNODE *interface_type = $5;
+              obtain_string_from_strpool( compiler->strpool, $5 );
+          TNODE *interface_type = $6;
           DNODE *implements_method = NULL;
-          DNODE *volatile parameter_list = $7;
-          DNODE *volatile return_values = $9;
-	  int is_function = 0, class_has_interface = 1;
+          DNODE *volatile parameter_list = $8;
+          DNODE *volatile return_values = $10;
+	  int class_has_interface = 1;
 
           assert( current_class );
     	  cexception_guard( inner ) {
               self_dnode = new_dnode_name( "self", &inner );
+              dnode_flag_t keyword_flags = $2;
+              dnode_set_flags( self_dnode, keyword_flags );
 
               dnode_insert_type( self_dnode, share_tnode( current_class ));
 
@@ -16295,10 +16917,6 @@ method_header
               shared_funct = share_dnode( funct );
               tnode_insert_single_method( current_class, &shared_funct );
               assert( !shared_funct );
-
-	      if( is_function ) {
-		  compiler_set_function_arguments_readonly( dnode_type( funct ));
-	      }
 	  }
 	  cexception_catch {
 	      delete_dnode( parameter_list );
@@ -16426,7 +17044,7 @@ opt_base_class_initialisation
 ;
 
 constructor_header
-  : opt_function_attributes function_code_start _CONSTRUCTOR
+  : opt_function_attributes opt_constructor_self_declaration_keyword function_code_start _CONSTRUCTOR
     opt_identifier '(' argument_list ')'
         {
 	  cexception_t inner;
@@ -16435,8 +17053,8 @@ constructor_header
           
           int function_attributes = $1;
           char *constructor_name =
-              obtain_string_from_strpool( compiler->strpool, $4 );
-          DNODE *volatile parameter_list = $6;
+              obtain_string_from_strpool( compiler->strpool, $5 );
+          DNODE *volatile parameter_list = $7;
           DNODE *volatile null_dnode = NULL;
 
     	  cexception_guard( inner ) {
@@ -16446,6 +17064,9 @@ constructor_header
 
               assert( class_tnode );
               self_dnode = new_dnode_name( "self", &inner );
+              dnode_flag_t keyword_flags = $2;
+              dnode_set_flags( self_dnode, keyword_flags );
+
               dnode_insert_type( self_dnode, share_tnode( class_tnode ));
 
               parameter_list = dnode_append( self_dnode, parameter_list );
@@ -16464,6 +17085,8 @@ constructor_header
 	          dnode_set_flags( funct, DF_BYTECODE );
 	      if( function_attributes & DF_INLINE )
 	          dnode_set_flags( funct, DF_INLINE );
+
+              dnode_set_flags( funct, keyword_flags );
 
 	      funct =
 		  compiler_check_and_set_constructor( class_tnode, funct, px );
@@ -16606,7 +17229,8 @@ function_prototype
 /*---------------------------------------------------------------------------*/
 
 constant_declaration
-  : _CONST __IDENTIFIER '=' constant_expression
+  : _CONST __IDENTIFIER '='
+  constant_expression
     {
         char *volatile ident =
             obtain_string_from_strpool( compiler->strpool, $2 );

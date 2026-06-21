@@ -1,0 +1,53 @@
+./sl: inputs/keywords022.snl(9,21): ERROR, Cannot perform move operation, because 'b' might have mutable alias to 'a'.
+    immutable c <- a; // ERROR
+                    ^
+./sl: inputs/keywords022.snl(35,25): ERROR, Cannot perform move operation, because 'b' might have mutable alias to 'a'.
+        immutable d <- a; // ERROR
+                        ^
+./sl: inputs/keywords022.snl(43,24): ERROR, Cannot perform move operation, because 'b' might have mutable alias to 'a'.
+    immutable c <- a[0]; // ERROR
+                       ^
+./sl: inputs/keywords022.snl(50,17): ERROR, Cannot perform move operation, because 'b' might have mutable alias to 'a'.
+    c[0] <- a[0]; // ERROR
+                ^
+./sl: inputs/keywords022.snl(70,13): ERROR, Cannot perform move operation, because 'b' might have mutable alias to 'a'.
+    f(a, <-a); // ERROR
+            ^
+./sl: inputs/keywords022.snl(99,26): ERROR, Cannot perform move operation, because 'e' might have mutable alias to 'a'.
+        immutable c2 <- a; // ERROR
+                         ^
+./sl: inputs/keywords022.snl(143,20): ERROR, Cannot perform move operation, because 'c' might have mutable alias to 'c1'.
+        take_c(<-c1); // ERROR
+                   ^
+./sl: inputs/keywords022.snl(144,20): ERROR, Cannot perform move operation, because 'c' might have mutable alias to 'c2'.
+        take_c(<-c2); // ERROR
+                   ^
+./sl: inputs/keywords022.snl(151,20): ERROR, Cannot perform move operation, because 'c' might have mutable alias to 'c2'.
+        take_c(<-c2); // ERROR 
+                   ^
+./sl: inputs/keywords022.snl(166,26): ERROR, Cannot perform move operation, because 'b' might have mutable alias to 'c'.
+        immutable ic <- c; // ERROR
+                         ^
+./sl: inputs/keywords022.snl(184,28): ERROR, Cannot perform move operation, because 'b' might have mutable alias to 'd'.
+        immutable ic <- d.c; // ERROR
+                           ^
+./sl: inputs/keywords022.snl(185,26): ERROR, Cannot perform move operation, because 'b' might have mutable alias to 'd'.
+        immutable id <- d; // ERROR
+                         ^
+./sl: inputs/keywords022.snl(196,26): ERROR, Cannot perform move operation, because 'b' might have mutable alias to 'c'.
+        immutable ic <- c; // ERROR
+                         ^
+./sl: inputs/keywords022.snl(206,29): ERROR, Cannot perform move operation, because 'b' might have mutable alias to 'd'.
+        immutable ic <- d[0]; // ERROR
+                            ^
+./sl: inputs/keywords022.snl(207,26): ERROR, Cannot perform move operation, because 'b' might have mutable alias to 'd'.
+        immutable id <- d; // ERROR
+                         ^
+./sl: inputs/keywords022.snl(222,29): ERROR, Cannot perform move operation, because 'b' might have mutable alias to 'd'.
+        immutable ic <- d[0]; // ERROR
+                            ^
+./sl: inputs/keywords022.snl(236,28): ERROR, Cannot perform move operation, because 'b' might have mutable alias to 'd'.
+        immutable ic <- d.b; // ERROR
+                           ^
+./sl: 17 error(s) detected
+

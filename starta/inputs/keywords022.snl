@@ -1,0 +1,253 @@
+// test mutable borrow problem protection, where local reference still points to unaliased reference or its parts after unaliased reference was moved
+
+use std;
+
+{
+    type C = null class {}
+    unaliased a = new C;
+    local b = a;
+    immutable c <- a; // ERROR
+}
+{
+    type C = null class {}
+    unaliased a = new C;
+    immutable c <- a; // OK
+    local b = a;
+}
+{
+    type C = null class {}
+    unaliased a = new C;
+    unaliased a2 = new C;
+    local b = a;
+    immutable c <- a2; // OK
+}
+{
+    type C = null class {}
+    mutable a = new C;
+    local b = a;
+    readonly c <- a; // OK
+}
+{
+    type C = null class {}
+    unaliased a = new C;
+    {
+        local b = a;
+        immutable d <- a; // ERROR
+    }
+    immutable c <- a; // OK
+}
+{
+    type C = null class {}
+    unaliased a = [new C];
+    local b = a[0];
+    immutable c <- a[0]; // ERROR
+}
+{
+    type C = null class {}
+    unaliased a = [new C];
+    local b = a[0];
+    unaliased c = [new C];
+    c[0] <- a[0]; // ERROR
+}
+{
+    type C = null class {}
+    function f(local b : C; unaliased c : C) {
+        immutable d <- c; // OK, at call site 'b' and 'c' are not allowed to be aliased
+    }
+    
+    unaliased a = new C;
+    
+    // Function argument evaluation is left to right,
+    // so in 'f', 'a' would be assigned to local 'f_b' variable first. Since 'a'
+    // appeared at RHS before being assigned to 'f_c' local variable, we cannot
+    // use move operation anymore.
+    //
+    // Visualisation:
+    // {
+    //     local f_b = a; // OK!
+    //     unaliased f_c <- a; // ERROR!
+    // }
+    f(a, <-a); // ERROR
+}
+{
+    type C = null class {}
+    function f(unaliased c : C; local b : C) {
+        immutable d <- c; // OK, at call site 'b' and 'c' are not allowed to be aliased
+    }
+    
+    unaliased a = new C;
+    f(<-a, a); // OK
+}
+{
+    type C = null class {}
+    unaliased a = [new C];
+    for (local b in a) {
+        immutable c <- a; // FIXME: Should be ERROR
+    }
+}
+{
+    type C = null class {}
+    function f(local c : C) : local C {
+        return c; // OK
+    }
+    
+    unaliased a = new C;
+    {
+        f(a);
+        immutable c <- a; // OK
+        local e = f(a);
+        immutable c2 <- a; // ERROR
+    }
+    
+    immutable c <- a; // OK
+}
+{
+    class A {
+        int x;
+        local method f(unaliased c: A){
+            . self.x;
+        }
+    }
+
+    unaliased a = new A;
+
+    // FIXME: Should be ERROR.
+    // To fix it, invisible self argument should be checked first (before "official arguments"), not after.
+    a->f(<-a); 
+}
+{
+    type C = null class {
+        int x;
+        constructor(int x){
+            self.x = x;
+        }
+    }
+
+    function biggest_of(local c1: C; local c2: C) : local C {
+        if (c1.x > c2.x) {
+            return c1;
+        } else {
+            return c2;
+        }
+    }
+
+    function take_c(unaliased _c: C) {}
+
+    unaliased c1 = new C(1);
+    unaliased c2 = new C(4);
+    . c2.x; // 4
+
+    {
+        local c = biggest_of(c1, c2);
+
+        take_c(<-c1); // ERROR
+        take_c(<-c2); // ERROR
+
+        c.x += 10;
+        . c2.x; // 14
+
+        // Rust allows this, because it knows 'c' is not used anymore, but
+        // that's difficult to do in single pass compiler
+        take_c(<-c2); // ERROR 
+    }
+
+    take_c(<-c2); // OK
+}
+{
+    type B = null class {}
+
+    type C = null class {
+        B b;
+    }
+
+    unaliased c = new C;
+    {
+        local b = c.b;
+        immutable ic <- c; // ERROR
+    }
+    immutable ic <- c; // OK
+}
+{
+    type B = null class {}
+
+    type C = null class {
+        B b;
+    }
+
+    type D = null class {
+        C c;
+    }
+
+    unaliased d = new D;
+    {
+        local b = d.c.b;
+        immutable ic <- d.c; // ERROR
+        immutable id <- d; // ERROR
+    }
+    immutable ic <- d.c; // OK
+    immutable id <- d; // OK
+}
+{
+    type B = null class {}
+
+    unaliased c = new B[10];
+    {
+        local b = c[0];
+        immutable ic <- c; // ERROR
+    }
+    immutable ic <- c; // OK
+}
+{
+    type B = null class {}
+
+    unaliased d = new B[10][10];
+    {
+        local b = d[0][0];
+        immutable ic <- d[0]; // ERROR
+        immutable id <- d; // ERROR
+    }
+    immutable ic <- d[0]; // OK
+    immutable id <- d; // OK
+}
+{
+    type B = null class {}
+
+    type C = null class {
+        B b;
+    }
+
+    unaliased d = new C[10];
+    {
+        local b = d[0].b;
+        immutable ic <- d[0]; // ERROR
+    }
+    immutable ic <- d[0]; // OK
+}
+{
+    type B = null class {}
+
+    type C = null class {
+        b : array of B;
+    }
+
+    unaliased d = new C;
+    {
+        local b = d.b[0];
+        immutable ic <- d.b; // ERROR
+    }
+    immutable ic <- d.b; // OK
+}
+{
+    type C = null class {
+        int x;
+
+        local readonly method get_x() : int {
+            return self.x;
+        }
+    }
+
+    unaliased c = new C;
+    var a = c->get_x();
+    
+    immutable ic <- c; // OK
+}

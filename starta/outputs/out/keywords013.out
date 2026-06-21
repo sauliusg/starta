@@ -1,0 +1,104 @@
+./sl: inputs/keywords013.snl(18,11): ERROR, incompatible keywords for assignment to root variable 'c' - 'unaliased <- mutable' is not allowed.
+    f(<-c1);
+          ^
+./sl: inputs/keywords013.snl(19,16): ERROR, incompatible keywords for assignment to root variable 'c' - 'unaliased <- mutable' is not allowed.
+    f(<-c => c1);
+               ^
+./sl: inputs/keywords013.snl(24,11): ERROR, incompatible keywords for assignment to root variable 'c' - 'unaliased <- local' is not allowed.
+    f(<-c1);
+          ^
+./sl: inputs/keywords013.snl(25,16): ERROR, incompatible keywords for assignment to root variable 'c' - 'unaliased <- local' is not allowed.
+    f(<-c => c1);
+               ^
+./sl: inputs/keywords013.snl(30,11): ERROR, incompatible keywords for assignment to root variable 'c' - 'unaliased <- immutable' is not allowed.
+    f(<-c1);
+          ^
+./sl: inputs/keywords013.snl(31,16): ERROR, incompatible keywords for assignment to root variable 'c' - 'unaliased <- immutable' is not allowed.
+    f(<-c => c1);
+               ^
+./sl: inputs/keywords013.snl(36,11): ERROR, incompatible keywords for assignment to root variable 'c' - 'unaliased <- readonly' is not allowed.
+    f(<-c1);
+          ^
+./sl: inputs/keywords013.snl(37,16): ERROR, incompatible keywords for assignment to root variable 'c' - 'unaliased <- readonly' is not allowed.
+    f(<-c => c1);
+               ^
+./sl: inputs/keywords013.snl(42,11): ERROR, incompatible keywords for assignment to root variable 'c' - 'unaliased <- local readonly' is not allowed.
+    f(<-c1);
+          ^
+./sl: inputs/keywords013.snl(43,16): ERROR, incompatible keywords for assignment to root variable 'c' - 'unaliased <- local readonly' is not allowed.
+    f(<-c => c1);
+               ^
+./sl: inputs/keywords013.snl(60,11): ERROR, incompatible keywords for assignment to root variable 'c' - 'mutable <- local' is not allowed.
+    f(<-c1);
+          ^
+./sl: inputs/keywords013.snl(61,16): ERROR, incompatible keywords for assignment to root variable 'c' - 'mutable <- local' is not allowed.
+    f(<-c => c1);
+               ^
+./sl: inputs/keywords013.snl(66,11): ERROR, incompatible keywords for assignment to root variable 'c' - 'mutable <- immutable' is not allowed.
+    f(<-c1);
+          ^
+./sl: inputs/keywords013.snl(67,16): ERROR, incompatible keywords for assignment to root variable 'c' - 'mutable <- immutable' is not allowed.
+    f(<-c => c1);
+               ^
+./sl: inputs/keywords013.snl(72,11): ERROR, incompatible keywords for assignment to root variable 'c' - 'mutable <- readonly' is not allowed.
+    f(<-c1);
+          ^
+./sl: inputs/keywords013.snl(73,16): ERROR, incompatible keywords for assignment to root variable 'c' - 'mutable <- readonly' is not allowed.
+    f(<-c => c1);
+               ^
+./sl: inputs/keywords013.snl(78,11): ERROR, incompatible keywords for assignment to root variable 'c' - 'mutable <- local readonly' is not allowed.
+    f(<-c1);
+          ^
+./sl: inputs/keywords013.snl(79,16): ERROR, incompatible keywords for assignment to root variable 'c' - 'mutable <- local readonly' is not allowed.
+    f(<-c => c1);
+               ^
+./sl: inputs/keywords013.snl(102,11): ERROR, incompatible keywords for assignment to root variable 'c' - 'local <- immutable' is not allowed.
+    f(<-c1);
+          ^
+./sl: inputs/keywords013.snl(103,16): ERROR, incompatible keywords for assignment to root variable 'c' - 'local <- immutable' is not allowed.
+    f(<-c => c1);
+               ^
+./sl: inputs/keywords013.snl(108,11): ERROR, incompatible keywords for assignment to root variable 'c' - 'local <- readonly' is not allowed.
+    f(<-c1);
+          ^
+./sl: inputs/keywords013.snl(109,16): ERROR, incompatible keywords for assignment to root variable 'c' - 'local <- readonly' is not allowed.
+    f(<-c => c1);
+               ^
+./sl: inputs/keywords013.snl(114,11): ERROR, incompatible keywords for assignment to root variable 'c' - 'local <- local readonly' is not allowed.
+    f(<-c1);
+          ^
+./sl: inputs/keywords013.snl(115,16): ERROR, incompatible keywords for assignment to root variable 'c' - 'local <- local readonly' is not allowed.
+    f(<-c => c1);
+               ^
+./sl: inputs/keywords013.snl(126,11): ERROR, incompatible keywords for assignment to root variable 'c' - 'immutable <- mutable' is not allowed.
+    f(<-c1);
+          ^
+./sl: inputs/keywords013.snl(127,16): ERROR, incompatible keywords for assignment to root variable 'c' - 'immutable <- mutable' is not allowed.
+    f(<-c => c1);
+               ^
+./sl: inputs/keywords013.snl(132,11): ERROR, incompatible keywords for assignment to root variable 'c' - 'immutable <- local' is not allowed.
+    f(<-c1);
+          ^
+./sl: inputs/keywords013.snl(133,16): ERROR, incompatible keywords for assignment to root variable 'c' - 'immutable <- local' is not allowed.
+    f(<-c => c1);
+               ^
+./sl: inputs/keywords013.snl(144,11): ERROR, incompatible keywords for assignment to root variable 'c' - 'immutable <- readonly' is not allowed.
+    f(<-c1);
+          ^
+./sl: inputs/keywords013.snl(145,16): ERROR, incompatible keywords for assignment to root variable 'c' - 'immutable <- readonly' is not allowed.
+    f(<-c => c1);
+               ^
+./sl: inputs/keywords013.snl(150,11): ERROR, incompatible keywords for assignment to root variable 'c' - 'immutable <- local readonly' is not allowed.
+    f(<-c1);
+          ^
+./sl: inputs/keywords013.snl(151,16): ERROR, incompatible keywords for assignment to root variable 'c' - 'immutable <- local readonly' is not allowed.
+    f(<-c => c1);
+               ^
+./sl: inputs/keywords013.snl(186,11): ERROR, incompatible keywords for assignment to root variable 'c' - 'readonly <- local readonly' is not allowed.
+    f(<-c1);
+          ^
+./sl: inputs/keywords013.snl(187,16): ERROR, incompatible keywords for assignment to root variable 'c' - 'readonly <- local readonly' is not allowed.
+    f(<-c => c1);
+               ^
+./sl: 34 error(s) detected
+

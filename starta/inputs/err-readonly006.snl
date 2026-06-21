@@ -27,7 +27,7 @@ begin
     var sum : double;
     foreach var element in m do
         sum += element;
-        element = 0;
+        element = 0; // TODO: Fix this, should not be allowed
     enddo;
     
     return sum

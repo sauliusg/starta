@@ -1,0 +1,14 @@
+./sl: inputs/keywords014.snl(13,9): ERROR, incompatible keywords for assignment to root variable 'c1' - 'unaliased = mutable' is not allowed.
+    f(c3, <-c4);
+        ^
+./sl: inputs/keywords014.snl(13,15): ERROR, incompatible keywords for assignment to root variable 'c2' - 'unaliased <- mutable' is not allowed.
+    f(c3, <-c4);
+              ^
+./sl: inputs/keywords014.snl(19,11): ERROR, incompatible keywords for assignment to root variable 'c1' - 'unaliased <- mutable' is not allowed.
+    f(<-c3, c4);
+          ^
+./sl: inputs/keywords014.snl(19,15): ERROR, incompatible keywords for assignment to root variable 'c2' - 'unaliased = mutable' is not allowed.
+    f(<-c3, c4);
+              ^
+./sl: 4 error(s) detected
+

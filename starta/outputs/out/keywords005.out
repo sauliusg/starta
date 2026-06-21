@@ -1,0 +1,107 @@
+./sl: inputs/keywords005.snl(16,12): ERROR, incompatible keywords for assignment to component - 'unaliased.component = unaliased' is not allowed.
+    d.c = c;
+           ^
+./sl: inputs/keywords005.snl(21,12): ERROR, incompatible keywords for assignment to component - 'unaliased.component = mutable' is not allowed.
+    d.c = c;
+           ^
+./sl: inputs/keywords005.snl(26,12): ERROR, incompatible keywords for assignment to component - 'unaliased.component = local' is not allowed.
+    d.c = c;
+           ^
+./sl: inputs/keywords005.snl(31,12): ERROR, incompatible keywords for assignment to component - 'unaliased.component = immutable' is not allowed.
+    d.c = c;
+           ^
+./sl: inputs/keywords005.snl(36,12): ERROR, incompatible keywords for assignment to component - 'unaliased.component = readonly' is not allowed.
+    d.c = c;
+           ^
+./sl: inputs/keywords005.snl(41,12): ERROR, incompatible keywords for assignment to component - 'unaliased.component = local readonly' is not allowed.
+    d.c = c;
+           ^
+./sl: inputs/keywords005.snl(46,12): ERROR, incompatible keywords for assignment to component - 'mutable.component = unaliased' is not allowed.
+    d.c = c;
+           ^
+./sl: inputs/keywords005.snl(56,12): ERROR, incompatible keywords for assignment to component - 'mutable.component = local' is not allowed.
+    d.c = c;
+           ^
+./sl: inputs/keywords005.snl(61,12): ERROR, incompatible keywords for assignment to component - 'mutable.component = immutable' is not allowed.
+    d.c = c;
+           ^
+./sl: inputs/keywords005.snl(66,12): ERROR, incompatible keywords for assignment to component - 'mutable.component = readonly' is not allowed.
+    d.c = c;
+           ^
+./sl: inputs/keywords005.snl(71,12): ERROR, incompatible keywords for assignment to component - 'mutable.component = local readonly' is not allowed.
+    d.c = c;
+           ^
+./sl: inputs/keywords005.snl(76,12): ERROR, incompatible keywords for assignment to component - 'local.component = unaliased' is not allowed.
+    d.c = c;
+           ^
+./sl: inputs/keywords005.snl(81,12): ERROR, incompatible keywords for assignment to component - 'local.component = mutable' is not allowed.
+    d.c = c;
+           ^
+./sl: inputs/keywords005.snl(86,12): ERROR, incompatible keywords for assignment to component - 'local.component = local' is not allowed.
+    d.c = c;
+           ^
+./sl: inputs/keywords005.snl(91,12): ERROR, incompatible keywords for assignment to component - 'local.component = immutable' is not allowed.
+    d.c = c;
+           ^
+./sl: inputs/keywords005.snl(96,12): ERROR, incompatible keywords for assignment to component - 'local.component = readonly' is not allowed.
+    d.c = c;
+           ^
+./sl: inputs/keywords005.snl(101,12): ERROR, incompatible keywords for assignment to component - 'local.component = local readonly' is not allowed.
+    d.c = c;
+           ^
+./sl: inputs/keywords005.snl(106,12): ERROR, incompatible keywords for assignment to component - 'immutable.component = unaliased' is not allowed.
+    d.c = c;
+           ^
+./sl: inputs/keywords005.snl(111,12): ERROR, incompatible keywords for assignment to component - 'immutable.component = mutable' is not allowed.
+    d.c = c;
+           ^
+./sl: inputs/keywords005.snl(116,12): ERROR, incompatible keywords for assignment to component - 'immutable.component = local' is not allowed.
+    d.c = c;
+           ^
+./sl: inputs/keywords005.snl(121,12): ERROR, incompatible keywords for assignment to component - 'immutable.component = immutable' is not allowed.
+    d.c = c;
+           ^
+./sl: inputs/keywords005.snl(126,12): ERROR, incompatible keywords for assignment to component - 'immutable.component = readonly' is not allowed.
+    d.c = c;
+           ^
+./sl: inputs/keywords005.snl(131,12): ERROR, incompatible keywords for assignment to component - 'immutable.component = local readonly' is not allowed.
+    d.c = c;
+           ^
+./sl: inputs/keywords005.snl(136,12): ERROR, incompatible keywords for assignment to component - 'readonly.component = unaliased' is not allowed.
+    d.c = c;
+           ^
+./sl: inputs/keywords005.snl(141,12): ERROR, incompatible keywords for assignment to component - 'readonly.component = mutable' is not allowed.
+    d.c = c;
+           ^
+./sl: inputs/keywords005.snl(146,12): ERROR, incompatible keywords for assignment to component - 'readonly.component = local' is not allowed.
+    d.c = c;
+           ^
+./sl: inputs/keywords005.snl(151,12): ERROR, incompatible keywords for assignment to component - 'readonly.component = immutable' is not allowed.
+    d.c = c;
+           ^
+./sl: inputs/keywords005.snl(156,12): ERROR, incompatible keywords for assignment to component - 'readonly.component = readonly' is not allowed.
+    d.c = c;
+           ^
+./sl: inputs/keywords005.snl(161,12): ERROR, incompatible keywords for assignment to component - 'readonly.component = local readonly' is not allowed.
+    d.c = c;
+           ^
+./sl: inputs/keywords005.snl(166,12): ERROR, incompatible keywords for assignment to component - 'local readonly.component = unaliased' is not allowed.
+    d.c = c;
+           ^
+./sl: inputs/keywords005.snl(171,12): ERROR, incompatible keywords for assignment to component - 'local readonly.component = mutable' is not allowed.
+    d.c = c;
+           ^
+./sl: inputs/keywords005.snl(176,12): ERROR, incompatible keywords for assignment to component - 'local readonly.component = local' is not allowed.
+    d.c = c;
+           ^
+./sl: inputs/keywords005.snl(181,12): ERROR, incompatible keywords for assignment to component - 'local readonly.component = immutable' is not allowed.
+    d.c = c;
+           ^
+./sl: inputs/keywords005.snl(186,12): ERROR, incompatible keywords for assignment to component - 'local readonly.component = readonly' is not allowed.
+    d.c = c;
+           ^
+./sl: inputs/keywords005.snl(191,12): ERROR, incompatible keywords for assignment to component - 'local readonly.component = local readonly' is not allowed.
+    d.c = c;
+           ^
+./sl: 35 error(s) detected
+

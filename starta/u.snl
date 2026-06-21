@@ -1,0 +1,80 @@
+//--*- Java -*--
+// Starta compiler tests.
+//
+// Experiment with the "local" assignments.
+//
+
+use std;
+
+. "Test \"local\" variable declarations";
+
+procedure p_bad (local int[][] x, y) -> int[][]
+{
+    return x; // ERROR unless return value is "local"
+    return clone (x, 2); // OK
+}
+
+function select_longest (local int[][] x, y) -> local int[][]
+{
+    return (length(x) > length(y) ? x : y); // OK
+}
+
+function I_am_in_good_mood() -> bool
+{
+    return true;
+}
+
+function f (local x : int[][]) -> local int[][]
+{
+    if (I_am_in_good_mood()) {
+        return x;
+    } else {
+        return null;
+    }
+}
+
+null class C {
+
+    dict : array [][] of int;
+    
+    method get_local (local this : C; key : int) -> local int [] {
+        return this.dict[key];
+    }
+
+    method get_global (this : C; key : int) -> int [] {
+        return this.dict[key];
+    }
+};
+
+{
+    unaliased a = new int [10][20];
+    unaliased m = new int [10][10];
+    unaliased n = new int [15][10];
+    immutable x : int[][];
+    local z : int[][];
+
+    {
+        local b = a;
+        local c = a;
+
+        z = b;     // Forbid to higher scope
+        z = f (b); // Forbid to higher scope
+        c = f (b); // OK
+        c = f (a); // OK
+        
+        // mutable l = select_longest (m, n); // ERROR
+        local l = select_longest (m, n); // OK
+        
+        b[1][2] ++; // OK
+
+        x <- a; // ERROR
+
+        b[1][2] ++; // OK
+    }
+
+    x <- a; // OK
+
+    z[1][2] ++; // NE modifikuoja "immutable" x!
+}
+
+

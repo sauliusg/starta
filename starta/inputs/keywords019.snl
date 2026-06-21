@@ -1,0 +1,25 @@
+// test constructor keyword for self argument inside constructor
+
+use std;
+
+{
+    class C {
+        mutable constructor () {
+            mutable a = self;
+        }
+    }
+}
+{
+    class C {
+        local constructor () {
+            mutable a = self;
+        }
+    }
+}
+{
+    class C {
+        constructor () {
+            mutable a = self;
+        }
+    }
+}

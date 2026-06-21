@@ -12,7 +12,7 @@ function ok( array [][] of int m ) : float
     var int i;
 
     for i = 0 to last(m) do
-        var mm : array of int = m[i];
+        readonly mm : array of int = m[i];
         var int j;
         for j = 0 to last(mm) do
             < mm[j]; < " ";

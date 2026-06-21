@@ -2535,8 +2535,10 @@ TNODE *tnode_set_integer_attribute( TNODE *tnode, const char *attr_name,
 	tnode->flags |= TF_IS_REF;
 	return tnode;
     }
-    if( strcmp( attr_name, "immutable" ) == 0 ) {
-	tnode->flags |= TF_IS_IMMUTABLE;
+    if( strcmp( attr_name, "mutability" ) == 0 ) {
+        if( attr_value == 0 ) {
+            tnode->flags |= TF_IS_IMMUTABLE;
+        }
 	return tnode;
     }
     yyerrorf( "Unknown type attribute '%s'", attr_name );

@@ -1,0 +1,32 @@
+// test move int to struct component
+
+use std;
+
+type C = null class {
+    int x;
+}
+
+{
+    unaliased a = new C;
+    a.x <- 5;
+}
+{
+    mutable a = new C;
+    a.x <- 5;
+}
+{
+    local a = new C;
+    a.x <- 5;
+}
+{
+    immutable a = new C;
+    a.x <- 5;
+}
+{
+    readonly a = new C;
+    a.x <- 5;
+}
+{
+    local readonly a = new C;
+    a.x <- 5;
+}

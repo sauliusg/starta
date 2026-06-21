@@ -1,0 +1,20 @@
+// test function call with 2 args copy and move checked in right order
+
+use std;
+
+type C = null class {
+    int x;
+}
+
+{
+    function f(unaliased C c1; unaliased C c2) {}
+    mutable c3 = new C;
+    mutable c4 = new C;
+    f(c3, <-c4);
+}
+{
+    function f(unaliased C c1; unaliased C c2) {}
+    mutable c3 = new C;
+    mutable c4 = new C;
+    f(<-c3, c4);
+}

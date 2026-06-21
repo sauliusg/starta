@@ -17,13 +17,13 @@ function a( k: int; y1, y2, y3, y4, y5 : function()->(int) ): int
     var b: function()->(int);
 
     b = closure function()->(int)
-    local {
+    inner {
         k: int = k;
         y1, y2, y3, y4: function()->(int) = y1, y2, y3, y4;
     }
     {
-        local.k = local.k - 1;
-        return a(local.k, local.self, local.y1, local.y2, local.y3, local.y4);
+        inner.k = inner.k - 1;
+        return a(inner.k, inner.self, inner.y1, inner.y2, inner.y3, inner.y4);
     };
 
     if k <= 0 then

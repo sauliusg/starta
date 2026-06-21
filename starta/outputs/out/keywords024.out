@@ -1,0 +1,50 @@
+./sl: inputs/keywords024.snl(6,17): ERROR, Shared state keywords are not allowed for value type 'int'
+    local a: int;
+                ^
+./sl: inputs/keywords024.snl(9,20): ERROR, Shared state keywords are not allowed for value type 'int'
+    local a, b: int;
+                   ^
+./sl: inputs/keywords024.snl(12,21): ERROR, Shared state keywords are not allowed for value type 'int'
+    local a: int = 5;
+                    ^
+./sl: inputs/keywords024.snl(15,27): ERROR, Shared state keywords are not allowed for value type 'int'
+    local a, b: int = 5, 6;
+                          ^
+./sl: inputs/keywords024.snl(18,16): ERROR, Shared state keywords are not allowed for value type 'int'
+    local int a;
+               ^
+./sl: inputs/keywords024.snl(21,19): ERROR, Shared state keywords are not allowed for value type 'int'
+    local int a, b;
+                  ^
+./sl: inputs/keywords024.snl(24,16): ERROR, Shared state keywords are not allowed for value type 'int'
+    local a = 5;
+               ^
+./sl: inputs/keywords024.snl(27,22): ERROR, Shared state keywords are not allowed for value type 'int'
+    local a, b = 5, 6;
+                     ^
+./sl: inputs/keywords024.snl(27,22): ERROR, Shared state keywords are not allowed for value type 'int'
+    local a, b = 5, 6;
+                     ^
+./sl: inputs/keywords024.snl(30,28): ERROR, Shared state keywords are not allowed for value type 'int'
+    function f(local a: int) {}
+                           ^
+./sl: inputs/keywords024.snl(33,32): ERROR, Shared state keywords are not allowed for value type 'int'
+    function f(local a: int = 5) {}
+                               ^
+./sl: inputs/keywords024.snl(36,27): ERROR, Shared state keywords are not allowed for value type 'int'
+    function f(local int a) {}
+                          ^
+./sl: inputs/keywords024.snl(39,30): ERROR, Shared state keywords are not allowed for value type 'int'
+    function f(local int a, b) {}
+                             ^
+./sl: inputs/keywords024.snl(42,31): ERROR, Shared state keywords are not allowed for value type 'int'
+    function f(local int a = 5) {}
+                              ^
+./sl: inputs/keywords024.snl(46,27): ERROR, Shared state keywords are not allowed for value type 'int'
+        var readonly int x;
+                          ^
+./sl: inputs/keywords024.snl(51,28): ERROR, Shared state keywords are not allowed for value type 'int'
+        var readonly x: int;
+                           ^
+./sl: 16 error(s) detected
+

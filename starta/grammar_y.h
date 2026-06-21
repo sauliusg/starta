@@ -31,6 +31,14 @@ typedef enum {
   last_IMPORT_KEYWORD
 } import_keyword_t;
 
+typedef enum {
+  AT_NONE = 0,          // unhandled or irrelevant cases
+  AT_COPY_TO_ROOT,      // a = b;                          copy assignment to root
+  AT_COPY_TO_COMPONENT, // a.component = b;  or a[i] = b;  copy assignment to component
+  AT_MOVE_TO_ROOT,      // a <- b;                         move operation to root
+  AT_MOVE_TO_COMPONENT, // a.component <- b; or a[i] <- b; move operation to component
+} assignment_type_t;
+
 THRCODE *new_thrcode_from_file( char *filename, char **include_paths,
                                 cexception_t *ex );
 

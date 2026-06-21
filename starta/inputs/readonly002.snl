@@ -7,8 +7,8 @@
 
 use * from std;
 
-readonly var int x = 12; // OK;
-readonly string s = "something"; // OK, immutable ref.
+final var int x = 12; // OK;
+final string s = "something"; // OK, immutable ref.
 readonly m : array of int = [10, 20, 30]; // OK, mutable initialisation
 readonly n : array of int = m; // OK, initialisation of the immutable;
 

@@ -805,7 +805,7 @@ static int tnode_function_arguments_match_msg( TNODE *f1, TNODE *f2,
     return 1;
 }
 
-static int tnode_retval_nr( TNODE *tnode )
+int tnode_retval_nr( TNODE *tnode )
 {
     if( tnode->return_vals == NULL ) return 0;
     else return dnode_list_length( tnode->return_vals );

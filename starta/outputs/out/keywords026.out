@@ -1,0 +1,23 @@
+[ 3, 4, 5, 6 ]
+[ 1, 2, 3 ]
+[ 3, 4, 5, 6 ]
+===
+[ 3, 4, 5, 6 ]
+[ 3, 4, 5, 6 ]
+===
+[ 1, 2, 3 ]
+[ 1, 2, 3 ]
+===
+a is not null
+b is NULL
+[ 3, 4, 5, 6 ]
+===
+a is NULL
+b is not null
+[ 1, 2, 3 ]
+a is NULL
+b is not null
+[ 1, 2, 3 ]
+a is not null
+b is NULL
+[ 3, 4, 5, 6 ]

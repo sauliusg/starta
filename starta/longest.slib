@@ -1,0 +1,16 @@
+//--*- Java -*--
+
+package longest (type T);
+
+use std;
+
+procedure select_longest (a, b : T) -> T
+{
+    if (length (a) > length (b)) {
+        return a;
+    } else {
+        return b;
+    }
+}
+
+end package longest;

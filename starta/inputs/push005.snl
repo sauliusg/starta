@@ -15,7 +15,7 @@ inline bytecode function nref( a : array ): int { NREF }
 function print_array( array of type T a; function ( T[] element ) print )
 {
     for var i = 0 to length(a) - 1 do
-        var e = a[i:i];
+        readonly e = a[i:i];
         print( e );
     enddo
 }

@@ -63,6 +63,10 @@ DNODE *vartab_lookup_silently( VARTAB *table, const char *name,
 DNODE *vartab_lookup_operator( VARTAB *table, const char *name,
                                TLIST *argument_types );
 
+int vartab_lookup_dnode_scope( VARTAB *table, DNODE *dnode );
+
+int vartab_lookup_dnode_subscope( VARTAB *table, DNODE *dnode );
+
 void vartab_begin_scope( VARTAB* table, cexception_t *ex );
 void vartab_end_scope( VARTAB* table, cexception_t *ex );
 

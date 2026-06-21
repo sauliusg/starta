@@ -1,0 +1,22 @@
+// test constructor keyword on named constructors when assigning newly allocated object to variable
+
+use std;
+
+{
+    class C {
+        mutable constructor with_int(int value) {}
+    }
+    unaliased c1 = new C.with_int(5);
+}
+{
+    class C {
+        local constructor with_int(int value) {}
+    }
+    unaliased c1 = new C.with_int(5);
+}
+{
+    class C {
+        constructor /* local by default */ with_int(int value) {}
+    }
+    unaliased c1 = new C.with_int(5);
+}

@@ -1,0 +1,89 @@
+//--*- Java -*--
+// Starta compiler tests.
+//
+// Experiment and discuss the "local" keyword properties.
+//
+
+use std;
+
+// The duality and intended meaning of the keywords:
+
+// "local" means "possibly unaliased".
+
+// "readonly: means "possibly immutable".
+
+// We *may* *not* assign "local" variable to higher scopes.
+
+// When an unaliased variable is assigned to a local (root) one, we say
+// that the unaliased variable becomes _locked_ in the current
+// scope. It will only become unlocked when the scope exits and all
+// local aliases cease to exist.
+
+{
+    unaliased m : array of int = new int[100];
+    immutable x : array of int;
+    local a : array of int;
+    
+    {
+        local b = m; // Temporary local alias;
+        // From now on, "m" is "locked" in the current scope.
+
+        a = b; // ERROR. If this were allowed, we would "leak" unaliased the values outside.
+
+        // x <- m; // ERROR, not allowed in this scope since "m" is
+        // "locked" (i.e. has local aliases).
+    }
+
+    x <- m; // Should be OK since the previous scope was left and the
+            // explicit local alias b has disappeared.
+
+    a[1]++; // BANG! The immutable object 'x' was modified via the
+            // alias that "leaked" in the internal scope. This would
+            // not be possible if we would not allow assignments of
+            // "local" root variables to outer scopes.
+}
+
+// Rules of assignment to "local" variables:
+
+// 1. "local" variables can only be assigned *to* the same scope; this
+// also applies to function return values that are marked as "local".
+
+// 2. The "local" variables can be assigned to their roots (i.e. stack
+// locations) from mutable or unaliased values (both read/write).
+
+// 3. The inner components of "local" variables can only be assigned:
+//
+//   3a) from actual unaliased values via move;
+//
+//   3b) from copies of value type values (integers, small records,
+//   etc).
+
+// STILL A QUESTION: do we want/need "readonly local"?
+
+
+//==============================================================================
+
+// The principle of simple compilation:
+
+// There are two ways we can ensure some invariant is always satisfied throughout the program:
+
+// a) Track all operations with a certain variable and prove that all
+//    operations performed on this variable perform the invariant;
+//
+//    -- this requires complicated control-flow analysis and alias
+//    -- tracking; possibly algorithmically impossible doe to
+//    -- Turing-Church theorem.
+//
+// b) Forbid any operation that breaks certain desired invariant for
+//    variables marked by specific keywords.
+//
+//    -- This is very easy to track, only local expression and type
+//    -- analysis for a single expression should be
+//    -- needed. Potentially, it can forbid some useful and correct
+//    -- use cases; we hope to alleviate this problem by providing more
+//    -- permissible keywords (e.g. "mutable") to revert to the
+//    -- "old-style" programming in those few program places where this
+//    -- is needed and desirable. The plan is that such places will be
+//    -- few and the keywords will in most cases make programs easier
+//    -- to reason about and safer without sacrificing the
+//    -- flexibility.

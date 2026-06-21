@@ -7,12 +7,12 @@
 use std;
 
 var Fibonacci = closure function(): int
-    local {
+    inner {
         int a, b = 0, 1
     }
 {
-    var value = local.a;
-    local.a, local.b = local.b, local.a + local.b;
+    var value = inner.a;
+    inner.a, inner.b = inner.b, inner.a + inner.b;
     return value;
 };
 

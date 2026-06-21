@@ -59,7 +59,7 @@ procedure extend_growing_areas( int row[]; long row_nr; int color;
     return areas;
 }
 
-function find_areas( raster: int[][]; int color = 0 ): list of Area
+procedure find_areas( raster: int[][]; int color = 0 ): list of Area
 {
     pragma long;
     var list of Area growing_areas;

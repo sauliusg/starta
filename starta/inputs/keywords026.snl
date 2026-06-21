@@ -1,0 +1,156 @@
+//--*- Java -*--
+// Starta compiler tests.
+//
+// Experiment and discuss the "local" keyword properties.
+//
+
+use std;
+use APrint; // provides '.' operators for int arrays
+
+// A problem with "local" variable selection.
+
+// This file presents a working solution of the "local selection
+// problem" using the existing Starta language features and a simple
+// programming pattern.
+
+// The problem runs as follows: we have an arbitrary complex selection
+// rule to select between two objecs accessible as refernces. The rule
+// is implemented as a Starta function. Ideally, this function should
+// be implemented just once (SPOT princliple) and then available to be
+// used in all scenarious.
+
+// Universal usability implies that the selection function should
+// declare its parameters as "local readonly", since "local redonbly"
+// is the universal acceptor. In such case, however, the function may
+// only return one of the object references as "local readonly" as
+// well, seriously limiting the applicability of this function.
+
+// The original Starta function parameter types, "readonly" (and not
+// "local") would allow them to be returned as readonly values, but
+// this then would preclude the call of this function using
+// "unaliased" variables as actual parameters. Again, the return value
+// of the function should then be "readonly" itself.
+
+// The suggested solution is simple: let the decision function return
+// a "bool" value, and the use the conditional ternary operator "... ?
+// ... : ..." to pick the necessary value. Since the mutability and
+// sharability of the selected objects will be decided at the point of
+// the "?:" operator, not inside the selector funtion, such approach
+// allow us to specify "local readonly" keywords for the selector
+// function arguments (making it universal) and the selecting
+// arbitrary values (mutable, immutable, unaliased, readonly, etc.)
+// with the checks at the assignment point.
+
+function first_is_longer (local readonly a, b : array of int) -> bool
+{
+    return length (a) > length (b);
+}
+
+{
+    unaliased a = [1, 2, 3];
+    unaliased b = [3, 4, 5, 6];
+    local c : array of int;
+
+    a, b = b, a; // swap
+    
+    c = first_is_longer (a, b) ? a : b; // OK!
+
+    . a;
+    . b;
+    . c;
+}
+
+. "===";
+
+{
+    var a = [1, 2, 3];
+    var b = [3, 4, 5, 6];
+    local c : array of int;
+    var d : array of int;
+
+    c = first_is_longer (a, b) ? a : b; // OK!
+
+    . c;
+    
+    d = first_is_longer (a, b) ? a : b; // OK!
+
+    . d;    
+}
+
+. "===";
+
+{
+    immutable a = [1, 2, 3];
+    immutable b = [3, 4, 5, 6];
+    immutable c : array of int;
+    immutable d : array of int;
+
+    c = !first_is_longer (a, b) ? a : b; // OK!
+
+    . c;
+    
+    d = !first_is_longer (a, b) ? a : b; // OK!
+
+    . d;    
+}
+
+. "===";
+
+{
+    unaliased a = [1, 2, 3];
+    unaliased b = [3, 4, 5, 6];
+    immutable c : array of int;
+
+    c <- first_is_longer (a, b) ? a : b; // OK!
+
+    . (a == null ? "a is NULL" : "a is not null");
+    . (b == null ? "b is NULL" : "b is not null");
+    
+    . c;
+}
+
+. "===";
+
+function first_is_not_longer (local readonly a, b : array of int) -> bool
+{
+    return ! first_is_longer (a, b);
+}
+
+{
+    unaliased a = [1, 2, 3];
+    unaliased b = [3, 4, 5, 6];
+    immutable c : array of int;
+
+    c <- first_is_not_longer (a, b) ? a : b; // OK!
+
+    . (a == null ? "a is NULL" : "a is not null");
+    . (b == null ? "b is NULL" : "b is not null");
+    
+    . c;
+}
+
+{
+    unaliased a = [1, 2, 3];
+    unaliased b = [3, 4, 5, 6];
+    immutable c : array of int;
+
+    c <- !first_is_longer (a, b) ? a : b; // OK!
+
+    . (a == null ? "a is NULL" : "a is not null");
+    . (b == null ? "b is NULL" : "b is not null");
+    
+    . c;
+}
+
+{
+    unaliased a = [1, 2, 3];
+    unaliased b = [3, 4, 5, 6];
+    immutable c : array of int;
+
+    c <- length (a) > length (b) ? a : b; // OK!
+
+    . (a == null ? "a is NULL" : "a is not null");
+    . (b == null ? "b is NULL" : "b is not null");
+    
+    . c;
+}

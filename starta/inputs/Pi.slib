@@ -13,6 +13,6 @@ module Pi;
 use std;
 use Math;
 
-readonly pi = 4.0D * atan2(1,1);
+final pi = 4.0D * atan2(1,1);
 
 end module Pi;

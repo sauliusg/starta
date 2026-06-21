@@ -7,7 +7,7 @@
 
 use * from std;
 
-readonly int x = 12;
+final int x = 12;
 var int y;
 
 y = x;

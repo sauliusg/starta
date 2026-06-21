@@ -1,0 +1,256 @@
+// test method keyword for self argument when calling method
+
+use std;
+
+{
+    class C {
+        unaliased method m() {}
+    }
+    unaliased c1 = new C;
+    c1->m();
+}
+{
+    class C {
+        unaliased method m() {}
+    }
+    mutable c1 = new C;
+    c1->m();
+}
+{
+    class C {
+        unaliased method m() {}
+    }
+    local c1 = new C;
+    c1->m();
+}
+{
+    class C {
+        unaliased method m() {}
+    }
+    immutable c1 = new C;
+    c1->m();
+}
+{
+    class C {
+        unaliased method m() {}
+    }
+    readonly c1 = new C;
+    c1->m();
+}
+{
+    class C {
+        unaliased method m() {}
+    }
+    local readonly c1 = new C;
+    c1->m();
+}
+{
+    class C {
+        mutable method m() {}
+    }
+    unaliased c1 = new C;
+    c1->m();
+}
+{
+    class C {
+        mutable method m() {}
+    }
+    mutable c1 = new C;
+    c1->m();
+}
+{
+    class C {
+        mutable method m() {}
+    }
+    local c1 = new C;
+    c1->m();
+}
+{
+    class C {
+        mutable method m() {}
+    }
+    immutable c1 = new C;
+    c1->m();
+}
+{
+    class C {
+        mutable method m() {}
+    }
+    readonly c1 = new C;
+    c1->m();
+}
+{
+    class C {
+        mutable method m() {}
+    }
+    local readonly c1 = new C;
+    c1->m();
+}
+{
+    class C {
+        local method m() {}
+    }
+    unaliased c1 = new C;
+    c1->m();
+}
+{
+    class C {
+        local method m() {}
+    }
+    mutable c1 = new C;
+    c1->m();
+}
+{
+    class C {
+        local method m() {}
+    }
+    local c1 = new C;
+    c1->m();
+}
+{
+    class C {
+        local method m() {}
+    }
+    immutable c1 = new C;
+    c1->m();
+}
+{
+    class C {
+        local method m() {}
+    }
+    readonly c1 = new C;
+    c1->m();
+}
+{
+    class C {
+        local method m() {}
+    }
+    local readonly c1 = new C;
+    c1->m();
+}
+{
+    class C {
+        immutable method m() {}
+    }
+    unaliased c1 = new C;
+    c1->m();
+}
+{
+    class C {
+        immutable method m() {}
+    }
+    mutable c1 = new C;
+    c1->m();
+}
+{
+    class C {
+        immutable method m() {}
+    }
+    local c1 = new C;
+    c1->m();
+}
+{
+    class C {
+        immutable method m() {}
+    }
+    immutable c1 = new C;
+    c1->m();
+}
+{
+    class C {
+        immutable method m() {}
+    }
+    readonly c1 = new C;
+    c1->m();
+}
+{
+    class C {
+        immutable method m() {}
+    }
+    local readonly c1 = new C;
+    c1->m();
+}
+{
+    class C {
+        readonly method m() {}
+    }
+    unaliased c1 = new C;
+    c1->m();
+}
+{
+    class C {
+        readonly method m() {}
+    }
+    mutable c1 = new C;
+    c1->m();
+}
+{
+    class C {
+        readonly method m() {}
+    }
+    local c1 = new C;
+    c1->m();
+}
+{
+    class C {
+        readonly method m() {}
+    }
+    immutable c1 = new C;
+    c1->m();
+}
+{
+    class C {
+        readonly method m() {}
+    }
+    readonly c1 = new C;
+    c1->m();
+}
+{
+    class C {
+        readonly method m() {}
+    }
+    local readonly c1 = new C;
+    c1->m();
+}
+{
+    class C {
+        local readonly method m() {}
+    }
+    unaliased c1 = new C;
+    c1->m();
+}
+{
+    class C {
+        local readonly method m() {}
+    }
+    mutable c1 = new C;
+    c1->m();
+}
+{
+    class C {
+        local readonly method m() {}
+    }
+    local c1 = new C;
+    c1->m();
+}
+{
+    class C {
+        local readonly method m() {}
+    }
+    immutable c1 = new C;
+    c1->m();
+}
+{
+    class C {
+        local readonly method m() {}
+    }
+    readonly c1 = new C;
+    c1->m();
+}
+{
+    class C {
+        local readonly method m() {}
+    }
+    local readonly c1 = new C;
+    c1->m();
+}

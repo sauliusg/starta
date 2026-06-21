@@ -6,7 +6,7 @@ use * from std;
 
 type t = float;
 
-function f( t m[][] ): t[][]
+function f( mutable t m[][] ): t[][]
 {
     return m;
 }

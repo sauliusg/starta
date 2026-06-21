@@ -10,7 +10,7 @@ use * from std;
 function print_array( array of type T a; function ( T[] element ) print )
 {
     for( var i = 0; i < length(a); i++ ) {
-        var e = a[i:i];
+        readonly e = a[i:i];
         print( e );
     }
 }

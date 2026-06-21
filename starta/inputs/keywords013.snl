@@ -1,0 +1,224 @@
+// test function call with 1 arg move
+
+use std;
+
+type C = null class {
+    int x;
+}
+
+{
+    function f(unaliased C c) {}
+    unaliased c1 = new C;
+    f(<-c1);
+    f(<-c => c1);
+}
+{
+    function f(unaliased C c) {}
+    mutable c1 = new C;
+    f(<-c1);
+    f(<-c => c1);
+}
+{
+    function f(unaliased C c) {}
+    local c1 = new C;
+    f(<-c1);
+    f(<-c => c1);
+}
+{
+    function f(unaliased C c) {}
+    immutable c1 = new C;
+    f(<-c1);
+    f(<-c => c1);
+}
+{
+    function f(unaliased C c) {}
+    readonly c1 = new C;
+    f(<-c1);
+    f(<-c => c1);
+}
+{
+    function f(unaliased C c) {}
+    local readonly c1 = new C;
+    f(<-c1);
+    f(<-c => c1);
+}
+{
+    function f(mutable C c) {}
+    unaliased c1 = new C;
+    f(<-c1);
+    f(<-c => c1);
+}
+{
+    function f(mutable C c) {}
+    mutable c1 = new C;
+    f(<-c1);
+    f(<-c => c1);
+}
+{
+    function f(mutable C c) {}
+    local c1 = new C;
+    f(<-c1);
+    f(<-c => c1);
+}
+{
+    function f(mutable C c) {}
+    immutable c1 = new C;
+    f(<-c1);
+    f(<-c => c1);
+}
+{
+    function f(mutable C c) {}
+    readonly c1 = new C;
+    f(<-c1);
+    f(<-c => c1);
+}
+{
+    function f(mutable C c) {}
+    local readonly c1 = new C;
+    f(<-c1);
+    f(<-c => c1);
+}
+{
+    function f(local C c) {}
+    unaliased c1 = new C;
+    f(<-c1);
+    f(<-c => c1);
+}
+{
+    function f(local C c) {}
+    mutable c1 = new C;
+    f(<-c1);
+    f(<-c => c1);
+}
+{
+    function f(local C c) {}
+    local c1 = new C;
+    f(<-c1);
+    f(<-c => c1);
+}
+{
+    function f(local C c) {}
+    immutable c1 = new C;
+    f(<-c1);
+    f(<-c => c1);
+}
+{
+    function f(local C c) {}
+    readonly c1 = new C;
+    f(<-c1);
+    f(<-c => c1);
+}
+{
+    function f(local C c) {}
+    local readonly c1 = new C;
+    f(<-c1);
+    f(<-c => c1);
+}
+{
+    function f(immutable C c) {}
+    unaliased c1 = new C;
+    f(<-c1);
+    f(<-c => c1);
+}
+{
+    function f(immutable C c) {}
+    mutable c1 = new C;
+    f(<-c1);
+    f(<-c => c1);
+}
+{
+    function f(immutable C c) {}
+    local c1 = new C;
+    f(<-c1);
+    f(<-c => c1);
+}
+{
+    function f(immutable C c) {}
+    immutable c1 = new C;
+    f(<-c1);
+    f(<-c => c1);
+}
+{
+    function f(immutable C c) {}
+    readonly c1 = new C;
+    f(<-c1);
+    f(<-c => c1);
+}
+{
+    function f(immutable C c) {}
+    local readonly c1 = new C;
+    f(<-c1);
+    f(<-c => c1);
+}
+{
+    function f(readonly C c) {}
+    unaliased c1 = new C;
+    f(<-c1);
+    f(<-c => c1);
+}
+{
+    function f(readonly C c) {}
+    mutable c1 = new C;
+    f(<-c1);
+    f(<-c => c1);
+}
+{
+    function f(readonly C c) {}
+    local c1 = new C;
+    f(<-c1);
+    f(<-c => c1);
+}
+{
+    function f(readonly C c) {}
+    immutable c1 = new C;
+    f(<-c1);
+    f(<-c => c1);
+}
+{
+    function f(readonly C c) {}
+    readonly c1 = new C;
+    f(<-c1);
+    f(<-c => c1);
+}
+{
+    function f(readonly C c) {}
+    local readonly c1 = new C;
+    f(<-c1);
+    f(<-c => c1);
+}
+{
+    function f(local readonly C c) {}
+    unaliased c1 = new C;
+    f(<-c1);
+    f(<-c => c1);
+}
+{
+    function f(local readonly C c) {}
+    mutable c1 = new C;
+    f(<-c1);
+    f(<-c => c1);
+}
+{
+    function f(local readonly C c) {}
+    local c1 = new C;
+    f(<-c1);
+    f(<-c => c1);
+}
+{
+    function f(local readonly C c) {}
+    immutable c1 = new C;
+    f(<-c1);
+    f(<-c => c1);
+}
+{
+    function f(local readonly C c) {}
+    readonly c1 = new C;
+    f(<-c1);
+    f(<-c => c1);
+}
+{
+    function f(local readonly C c) {}
+    local readonly c1 = new C;
+    f(<-c1);
+    f(<-c => c1);
+}

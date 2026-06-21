@@ -1,0 +1,53 @@
+// test disallow keywords for value types
+
+use std;
+
+{
+    local a: int;
+}
+{
+    local a, b: int;
+}
+{
+    local a: int = 5;
+}
+{
+    local a, b: int = 5, 6;
+}
+{
+    local int a;
+}
+{
+    local int a, b;
+}
+{
+    local a = 5;
+}
+{
+    local a, b = 5, 6;
+}
+{
+    function f(local a: int) {}
+}
+{
+    function f(local a: int = 5) {}
+}
+{
+    function f(local int a) {}
+}
+{
+    function f(local int a, b) {}
+}
+{
+    function f(local int a = 5) {}
+}
+{
+    type C = null class {
+        var readonly int x;
+    }
+}
+{
+    type C = null class {
+        var readonly x: int;
+    }
+}

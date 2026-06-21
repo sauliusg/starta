@@ -8,7 +8,7 @@ var v : array of int;
 readonly r = w;
 
 v = r; // ERROR, can not assign readonly content to variable 'v'
-r = v; // ERROR, cannot assign to the readonly variable 'r'
+r = v;
 
 function f (x : int[]) -> int[]
 {

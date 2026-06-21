@@ -8,7 +8,7 @@
 
 use * from std;
 
-readonly int x = 20;
+final int x = 20;
 
 var nn = [ 1, 2, x, 4 ];
 

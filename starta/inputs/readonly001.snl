@@ -8,10 +8,9 @@
 use * from std;
 
 readonly string s = "a readonly immutable string"; // OK, immutable ref.
-var string v;
+readonly string v;
 
-v = s; // OK, since strings are immutable; thus, it is impossible to
-       // change s using v.
+v = s;
 
 . s;
 . v;

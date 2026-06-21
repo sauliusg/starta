@@ -5,7 +5,7 @@
 
 use * from std;
 
-readonly x = 1;
+final x = 1;
 
 . x;
 x++;

@@ -1,0 +1,8 @@
+./sl: inputs/keywords019.snl(15,29): ERROR, incompatible keywords for assignment to root variable 'a' - 'mutable = local' is not allowed.
+            mutable a = self;
+                            ^
+./sl: inputs/keywords019.snl(22,29): ERROR, incompatible keywords for assignment to root variable 'a' - 'mutable = local' is not allowed.
+            mutable a = self;
+                            ^
+./sl: 2 error(s) detected
+

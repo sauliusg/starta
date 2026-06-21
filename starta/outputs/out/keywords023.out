@@ -1,0 +1,5 @@
+./sl: inputs/keywords023.snl(12,14): ERROR, Cannot assign local variable 'b' to another local variable 'a' with higher scope.
+        a = b; // ERROR
+             ^
+./sl: 1 error(s) detected
+

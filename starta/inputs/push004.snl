@@ -16,7 +16,7 @@ function print_array( array of type T a;
                       function ( element : array of T ) print )
 {
     for var i = 0 to last(a) {
-        var e = a[i:i];
+        readonly e = a[i:i];
         print( e );
     }
 }

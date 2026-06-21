@@ -1,7 +1,7 @@
 ./sl: inputs/err-valcopy003.snl(23,7): ERROR, can not copy into the readonly value in the value-copy assignment ':='
 m := n; // ERROR;
       ^
-./sl: inputs/err-valcopy003.snl(27,14): ERROR, can not assign readonly content
+./sl: inputs/err-valcopy003.snl(27,14): ERROR, incompatible keywords for assignment to component - 'mutable.component = readonly' is not allowed.
 nn[0] = mm[0]; // ERROR, can not assign readonly content
              ^
 ./sl: inputs/err-valcopy003.snl(33,15): ERROR, can not copy into the readonly value in the value-copy assignment ':='

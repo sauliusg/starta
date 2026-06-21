@@ -1,0 +1,91 @@
+// test keywords on class fields
+
+use std;
+
+{
+    type B = null class {
+    }
+
+    type C = null class {
+        var readonly B b1;
+        var immutable B b2;
+    }
+
+    {
+        mutable c = new C;
+        local readonly b1 = c.b1; // OK
+        local readonly b2 = c.b2; // OK
+    }
+    {
+        local c = new C;
+        local readonly b1 = c.b1; // OK
+        local readonly b2 = c.b2; // OK
+    }
+    {
+        local readonly c = new C;
+        local readonly b1 = c.b1; // OK
+        local readonly b2 = c.b2; // OK
+    }
+    {
+        immutable c = new C;
+        local readonly b1 = c.b1; // ERROR
+        local readonly b2 = c.b2; // OK
+    }
+    {
+        readonly c = new C;
+        local readonly b1 = c.b1; // OK
+        local readonly b2 = c.b2; // OK
+    }
+    {
+        unaliased c = new C;
+        local readonly b1 = c.b1; // OK
+        local readonly b2 = c.b2; // OK
+    }
+}
+{
+    type A = null class {
+    }
+
+    type B = null class {
+        var immutable A a;
+    }
+
+    type C = null class {
+        var readonly B b;
+    }
+
+    mutable c = new C;
+    immutable a = c.b.a; // OK
+}
+{
+    type A = null class {
+    }
+
+    type B = null class {
+        A a;
+    }
+
+    type C = null class {
+        var readonly B b;
+        int x;
+    }
+
+    mutable c = new C;
+    c.b.a = new A; // ERROR
+    c.x = 5; // OK (testing implementation detail where 'c' should remain mutable and not become readonly from its field)
+}
+{
+    type B = null class {
+        int x;
+    }
+
+    type C = null class {
+        var immutable B b;
+        var immutable b2 : array of B;
+    }
+
+    unaliased c = new C;
+    c.b <- new B; // OK (FIXME: Currently error)
+    c.b.x = 5; // ERROR
+    c.b2[0] <- new B; // ERROR
+}

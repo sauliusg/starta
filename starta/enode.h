@@ -20,9 +20,27 @@ typedef enum {
     EF_GUARDING_ARG  = 0x02,
     EF_HAS_ERRORS    = 0x04,
     EF_VARADDR_EXPR  = 0x08,
-    EF_IS_READONLY   = 0x10,
-    EF_IS_CONSTANT   = 0x20,
-    EF_IS_ZERO       = 0x40
+    EF_IS_CONSTANT   = 0x10,
+    EF_IS_ZERO       = 0x20,
+
+    // Flags used for shared keyword semantics.
+    // No more than one flag must be on at a time from these 5 keyword flags.
+    EF_IS_READONLY   = 0x40,
+    EF_IS_IMMUTABLE  = 0x80,
+    EF_IS_UNALIASED  = 0x100,
+    EF_IS_LOCAL      = 0x200,
+    EF_IS_MUTABLE    = 0x400,
+    EF_IS_READLOCAL  = 0x800, // used for 'local readonly' combination
+
+    EF_IS_FINAL = 0x1000, /* Final variables can only be assigned once (keyword idea from Java) */
+
+    // This flag is set for enodes that represent variables.
+    // TODO: It's unclear if EF_VARADDR_EXPR was supposed to be used for this purpose, because in 'a = b',
+    // 'b' enode does not have EF_VARADDR_EXPR, when both a and b are reference variables.
+    EF_IS_VARIABLE = 0x2000,
+    
+    // Set on for ENODE produced from 'new A' expression
+    EF_IS_NEWLY_ALLOCATED_VALUE = 0x4000,
 } enode_flag_t;
 
 void dispose_enode( ENODE *volatile *node );
@@ -43,7 +61,11 @@ ENODE *enode_replace_type( ENODE *enode, TNODE *replacement );
 
 TNODE *enode_type( ENODE *enode );
 
+// returns enode->value.variable
 DNODE *enode_variable( ENODE *enode );
+
+// returns enode->variable
+DNODE *enode_reference_variable( ENODE *enode );
 
 ENODE *enode_next( ENODE *enode );
 
@@ -55,6 +77,8 @@ ENODE *enode_reset_flags( ENODE *enode, enode_flag_t flags );
 
 int enode_has_flags( ENODE *enode, enode_flag_t flags );
 
+int enode_count_total_shared_state_keyword_flags( enode_flag_t flags );
+
 ENODE *enode_set_has_errors( ENODE *enode );
 
 int enode_has_errors( ENODE *enode );
@@ -65,13 +89,11 @@ int enode_is_varaddr( ENODE *enode );
 
 int enode_is_guarding_retval( ENODE *enode );
 
-int enode_is_readonly_compatible_with_expr( ENODE *expr, ENODE *target );
+int enode_is_reference( ENODE *expr );
 
-int enode_is_readonly_compatible_with_var( ENODE *expr, DNODE *variable );
+int enode_is_value_type(ENODE *expr);
 
-int enode_is_readonly_compatible_for_init( ENODE *expr, DNODE *variable );
-
-int enode_is_readonly_compatible_for_param( ENODE *expr, DNODE *variable );
+int enode_is_immutable( ENODE * expr );
 
 ENODE* enode_append( ENODE *head, ENODE *tail );
 
@@ -84,6 +106,14 @@ ENODE *new_enode_typed( TNODE *volatile *tnode, cexception_t *ex );
 ENODE *new_enode_return_value( TNODE *retval_tnode, cexception_t *ex );
 
 ENODE *new_enode_guarding_arg( cexception_t *ex );
+
+void enode_append_from_dnode_keyword_flags( ENODE *enode, DNODE *dnode );
+
+void enode_append_to_dnode_keyword_flags( ENODE *enode, DNODE *dnode );
+
+void enode_append_enode_keyword_flags( ENODE *target, ENODE *source );
+
+void enode_reset_all_keyword_flags( ENODE *enode );
 
 ENODE *new_enode_varaddr_expr( DNODE *var_dnode, cexception_t *ex );
 
@@ -103,5 +133,7 @@ void enode_list_swap( ENODE **ptr_list );
 void enode_print_allocated(void);
 void enode_print_allocated_to_stderr(void);
 void enode_fprint_allocated( FILE *fp );
+
+void enode_set_dnode_variable( ENODE *enode, DNODE *dnode );
 
 #endif

@@ -1,0 +1,107 @@
+./sl: inputs/keywords009.snl(12,13): ERROR, incompatible keywords for assignment to component - 'unaliased.component = unaliased' is not allowed.
+    a[1] = c;
+            ^
+./sl: inputs/keywords009.snl(17,13): ERROR, incompatible keywords for assignment to component - 'unaliased.component = mutable' is not allowed.
+    a[1] = c;
+            ^
+./sl: inputs/keywords009.snl(22,13): ERROR, incompatible keywords for assignment to component - 'unaliased.component = local' is not allowed.
+    a[1] = c;
+            ^
+./sl: inputs/keywords009.snl(27,13): ERROR, incompatible keywords for assignment to component - 'unaliased.component = immutable' is not allowed.
+    a[1] = c;
+            ^
+./sl: inputs/keywords009.snl(32,13): ERROR, incompatible keywords for assignment to component - 'unaliased.component = readonly' is not allowed.
+    a[1] = c;
+            ^
+./sl: inputs/keywords009.snl(37,13): ERROR, incompatible keywords for assignment to component - 'unaliased.component = local readonly' is not allowed.
+    a[1] = c;
+            ^
+./sl: inputs/keywords009.snl(42,13): ERROR, incompatible keywords for assignment to component - 'mutable.component = unaliased' is not allowed.
+    a[1] = c;
+            ^
+./sl: inputs/keywords009.snl(52,13): ERROR, incompatible keywords for assignment to component - 'mutable.component = local' is not allowed.
+    a[1] = c;
+            ^
+./sl: inputs/keywords009.snl(57,13): ERROR, incompatible keywords for assignment to component - 'mutable.component = immutable' is not allowed.
+    a[1] = c;
+            ^
+./sl: inputs/keywords009.snl(62,13): ERROR, incompatible keywords for assignment to component - 'mutable.component = readonly' is not allowed.
+    a[1] = c;
+            ^
+./sl: inputs/keywords009.snl(67,13): ERROR, incompatible keywords for assignment to component - 'mutable.component = local readonly' is not allowed.
+    a[1] = c;
+            ^
+./sl: inputs/keywords009.snl(72,13): ERROR, incompatible keywords for assignment to component - 'local.component = unaliased' is not allowed.
+    a[1] = c;
+            ^
+./sl: inputs/keywords009.snl(77,13): ERROR, incompatible keywords for assignment to component - 'local.component = mutable' is not allowed.
+    a[1] = c;
+            ^
+./sl: inputs/keywords009.snl(82,13): ERROR, incompatible keywords for assignment to component - 'local.component = local' is not allowed.
+    a[1] = c;
+            ^
+./sl: inputs/keywords009.snl(87,13): ERROR, incompatible keywords for assignment to component - 'local.component = immutable' is not allowed.
+    a[1] = c;
+            ^
+./sl: inputs/keywords009.snl(92,13): ERROR, incompatible keywords for assignment to component - 'local.component = readonly' is not allowed.
+    a[1] = c;
+            ^
+./sl: inputs/keywords009.snl(97,13): ERROR, incompatible keywords for assignment to component - 'local.component = local readonly' is not allowed.
+    a[1] = c;
+            ^
+./sl: inputs/keywords009.snl(102,13): ERROR, incompatible keywords for assignment to component - 'immutable.component = unaliased' is not allowed.
+    a[1] = c;
+            ^
+./sl: inputs/keywords009.snl(107,13): ERROR, incompatible keywords for assignment to component - 'immutable.component = mutable' is not allowed.
+    a[1] = c;
+            ^
+./sl: inputs/keywords009.snl(112,13): ERROR, incompatible keywords for assignment to component - 'immutable.component = local' is not allowed.
+    a[1] = c;
+            ^
+./sl: inputs/keywords009.snl(117,13): ERROR, incompatible keywords for assignment to component - 'immutable.component = immutable' is not allowed.
+    a[1] = c;
+            ^
+./sl: inputs/keywords009.snl(122,13): ERROR, incompatible keywords for assignment to component - 'immutable.component = readonly' is not allowed.
+    a[1] = c;
+            ^
+./sl: inputs/keywords009.snl(127,13): ERROR, incompatible keywords for assignment to component - 'immutable.component = local readonly' is not allowed.
+    a[1] = c;
+            ^
+./sl: inputs/keywords009.snl(132,13): ERROR, incompatible keywords for assignment to component - 'readonly.component = unaliased' is not allowed.
+    a[1] = c;
+            ^
+./sl: inputs/keywords009.snl(137,13): ERROR, incompatible keywords for assignment to component - 'readonly.component = mutable' is not allowed.
+    a[1] = c;
+            ^
+./sl: inputs/keywords009.snl(142,13): ERROR, incompatible keywords for assignment to component - 'readonly.component = local' is not allowed.
+    a[1] = c;
+            ^
+./sl: inputs/keywords009.snl(147,13): ERROR, incompatible keywords for assignment to component - 'readonly.component = immutable' is not allowed.
+    a[1] = c;
+            ^
+./sl: inputs/keywords009.snl(152,13): ERROR, incompatible keywords for assignment to component - 'readonly.component = readonly' is not allowed.
+    a[1] = c;
+            ^
+./sl: inputs/keywords009.snl(157,13): ERROR, incompatible keywords for assignment to component - 'readonly.component = local readonly' is not allowed.
+    a[1] = c;
+            ^
+./sl: inputs/keywords009.snl(162,13): ERROR, incompatible keywords for assignment to component - 'local readonly.component = unaliased' is not allowed.
+    a[1] = c;
+            ^
+./sl: inputs/keywords009.snl(167,13): ERROR, incompatible keywords for assignment to component - 'local readonly.component = mutable' is not allowed.
+    a[1] = c;
+            ^
+./sl: inputs/keywords009.snl(172,13): ERROR, incompatible keywords for assignment to component - 'local readonly.component = local' is not allowed.
+    a[1] = c;
+            ^
+./sl: inputs/keywords009.snl(177,13): ERROR, incompatible keywords for assignment to component - 'local readonly.component = immutable' is not allowed.
+    a[1] = c;
+            ^
+./sl: inputs/keywords009.snl(182,13): ERROR, incompatible keywords for assignment to component - 'local readonly.component = readonly' is not allowed.
+    a[1] = c;
+            ^
+./sl: inputs/keywords009.snl(187,13): ERROR, incompatible keywords for assignment to component - 'local readonly.component = local readonly' is not allowed.
+    a[1] = c;
+            ^
+./sl: 35 error(s) detected
+

@@ -179,6 +179,7 @@ static char* get_pool_string( ssize_t index )
 
 ":="                    { MARK; yylval.op = ':'/*OP_COPY*/; return __ASSIGN; }
 "->"                    { MARK; yylval.op = ':'/*OP_COPY*/; return __ARROW; }
+"<-"                    { MARK; yylval.op = '<'/*OP_COPY*/; return '='; }
 "="                     { MARK; yylval.op = ':'/*OP_COPY*/; return '='; }
 
 "=>"                    { MARK; return __THICK_ARROW; }
@@ -272,11 +273,9 @@ pragma      { MARK; return _PRAGMA; }
 procedure   { MARK; return _PROCEDURE; }
 program     { MARK; return _PROGRAM; }
 raise       { MARK; return _RAISE; }
-readonly    { MARK; return _READONLY; }
 repeat      { MARK; return _REPEAT; }
 reraise     { MARK; return _RERAISE; }
 return      { MARK; return _RETURN; }
-ro          { MARK; return _READONLY; }
 shl         { MARK; return _SHL; }
 shr         { MARK; return _SHR; }
 sizeof      { MARK; return _SIZEOF; }
@@ -291,6 +290,16 @@ use         { MARK; return _USE; }
 var         { MARK; return _VAR; }
 with        { MARK; return _WITH; }
 while       { MARK; return _WHILE; }
+
+ /* Keywords for controlling the shared mutable state: */
+
+mutable     { MARK; return _MUTABLE; }
+unaliased   { MARK; return _UNALIASED; }
+readonly    { MARK; return _READONLY; }
+ro          { MARK; return _READONLY; }
+immutable   { MARK; return _IMMUTABLE; }
+local       { MARK; return _LOCAL; }
+final       { MARK; return _FINAL; }
 
  /********************** identifiers *************************/
 

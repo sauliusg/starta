@@ -84,7 +84,7 @@ readonly var v0 = [ 1.0, 0.0 ];
 
 var dt = 0.01;
 var t: real;
-var xprev = x0;
+readonly xprev = x0;
 
 function force( point x ): point
 {

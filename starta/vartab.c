@@ -446,7 +446,7 @@ static VAR_NODE *vartab_lookup_varnode( VARTAB *table, const char *name )
     if( !name )
         return NULL;
     for( node = table->node; node != NULL; node = node->next ) {
-        if( strcmp( name, node->name ) == 0 ) {
+        if( name && node->name && strcmp( name, node->name ) == 0 ) {
 	    assert( node->dnode );
 	    return node;
 	}
@@ -502,6 +502,28 @@ DNODE *vartab_lookup_operator( VARTAB *table, const char *name,
 	}
     }
     return NULL;
+}
+
+int vartab_lookup_dnode_scope( VARTAB *table, DNODE *dnode ){
+    assert( table );
+    char* name = dnode_name( dnode );
+    VAR_NODE *node = vartab_lookup_varnode( table, name );
+    if( !node ) {
+        yyerrorf( "dnode not found with name '%s'.", name );
+        return 0;
+    }
+    return node->scope;
+}
+
+int vartab_lookup_dnode_subscope( VARTAB *table, DNODE *dnode ){
+    assert( table );
+    char* name = dnode_name( dnode );
+    VAR_NODE *node = vartab_lookup_varnode( table, name );
+    if( !node ) {
+        yyerrorf( "dnode not found with name '%s'.", name );
+        return 0;
+    }
+    return node->subscope;
 }
 
 void vartab_begin_scope( VARTAB* table, cexception_t *ex )

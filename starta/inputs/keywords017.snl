@@ -1,0 +1,58 @@
+// test method keyword for self argument inside method
+
+use std;
+
+{
+    class C {
+        int x;
+
+        unaliased method set_x(int value) {
+            self.x = value;
+        }
+    }
+}
+{
+    class C {
+        int x;
+
+        mutable method set_x(int value) {
+            self.x = value;
+        }
+    }
+}
+{
+    class C {
+        int x;
+
+        local method set_x(int value) {
+            self.x = value;
+        }
+    }
+}
+{
+    class C {
+        int x;
+
+        immutable method set_x(int value) {
+            self.x = value;
+        }
+    }
+}
+{
+    class C {
+        int x;
+
+        readonly method set_x(int value) {
+            self.x = value;
+        }
+    }
+}
+{
+    class C {
+        int x;
+
+        local readonly method set_x(int value) {
+            self.x = value;
+        }
+    }
+}

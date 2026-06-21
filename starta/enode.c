@@ -32,6 +32,9 @@ struct ENODE {
 				 EF_VARADDR_EXPR is set*/
     } value;
 
+    DNODE *variable; /* reference to the variable if
+				 EF_IS_VARIABLE is set*/
+
     int rcount;           /* reference counter */
     ENODE *next;  /* links enodes into a linked list */
 };
@@ -60,6 +63,7 @@ void delete_enode( ENODE* node )
 	} else {
 	    if( node->value.expr_type ) delete_tnode( node->value.expr_type );
 	}
+        if( node->variable ) delete_dnode( node->variable );
         free_enode( node );
     }
 }
@@ -138,6 +142,20 @@ DNODE *enode_variable( ENODE *enode )
     }
 }
 
+DNODE *enode_reference_variable( ENODE *enode )
+{
+    return enode->variable;
+}
+
+void enode_set_dnode_variable( ENODE *enode, DNODE *dnode )
+{
+    if(enode->variable != NULL){
+        delete_dnode(enode->variable);
+    }
+    enode->variable = dnode;
+    share_dnode(dnode);
+}
+
 ENODE *enode_next( ENODE *enode )
 {
     assert( enode );
@@ -169,6 +187,18 @@ ENODE *enode_reset_flags( ENODE *enode, enode_flag_t flags )
 int enode_has_flags( ENODE *enode, enode_flag_t flags )
 {
     return (enode->flags & flags);
+}
+
+int enode_count_total_shared_state_keyword_flags( enode_flag_t flags )
+{
+    int total_keyword_flags = 0;
+    total_keyword_flags += (flags & EF_IS_READONLY) > 0;
+    total_keyword_flags += (flags & EF_IS_IMMUTABLE) > 0;
+    total_keyword_flags += (flags & EF_IS_UNALIASED) > 0;
+    total_keyword_flags += (flags & EF_IS_LOCAL) > 0;
+    total_keyword_flags += (flags & EF_IS_READLOCAL) > 0;
+    total_keyword_flags += (flags & EF_IS_MUTABLE) > 0;
+    return total_keyword_flags;
 }
 
 ENODE *enode_set_has_errors( ENODE *enode )
@@ -248,61 +278,9 @@ int enode_is_immutable( ENODE * expr )
     }
 }
 
-int enode_is_readonly_compatible_with_expr( ENODE *expr, ENODE *target )
-{
-    if( enode_has_flags( target, EF_IS_READONLY )) {
-	return 0;
-#if 1
-    } else if( enode_is_reference( expr ) && !enode_is_immutable( expr ) &&
-	       enode_has_flags( expr, EF_IS_READONLY )) {
-	return 0;
-#endif
-    } else {
-	return 1;
-    }
-}
-
-int enode_is_readonly_compatible_with_var( ENODE *expr, DNODE *variable )
-{
-    if( dnode_has_flags( variable, DF_IS_READONLY )) {
-	return 0;
-#if 1
-    }
-    else if( enode_is_reference( expr ) && !enode_is_immutable( expr ) &&
-	       enode_has_flags( expr, EF_IS_READONLY )) {
-	return 0;
-#endif
-    } else {
-	return 1;
-    }
-}
-
-int enode_is_readonly_compatible_for_init( ENODE *expr, DNODE *variable )
-{
-#if 0
-    if( dnode_has_flags( variable, DF_IS_READONLY )) {
-	return 1;
-    } else if( enode_is_reference( expr ) && !enode_is_immutable( expr ) &&
-	       enode_has_flags( expr, EF_IS_READONLY )) {
-	return 0;
-    } else {
-	return 1;
-    }
-#else
-    return 1;
-#endif
-}
-
-int enode_is_readonly_compatible_for_param( ENODE *expr, DNODE *variable )
-{
-    if( dnode_has_flags( variable, DF_IS_READONLY )) {
-	return 1;
-    } else if( enode_is_reference( expr ) && !enode_is_immutable( expr ) &&
-	       enode_has_flags( expr, EF_IS_READONLY )) {
-	return 0;
-    } else {
-	return 1;
-    }
+// It's not yet clear if this is right way to detect value type
+int enode_is_value_type(ENODE *expr){
+    return !enode_is_reference( expr ) || enode_is_immutable( expr );
 }
 
 ENODE* enode_append( ENODE *head, ENODE *tail )
@@ -358,14 +336,113 @@ ENODE *new_enode_guarding_arg( cexception_t *ex )
     return enode;
 }
 
+void enode_append_from_dnode_keyword_flags( ENODE *enode, DNODE *dnode )
+{
+    assert( enode );
+    assert( dnode );
+    
+    if( dnode_has_flags( dnode, DF_IS_READONLY )) {
+        enode_reset_all_keyword_flags(enode);
+        enode_set_flags( enode, EF_IS_READONLY );
+    }
+    if( dnode_has_flags( dnode, DF_IS_IMMUTABLE )) {
+        enode_reset_all_keyword_flags(enode);
+        enode_set_flags( enode, EF_IS_IMMUTABLE );
+    }
+    if( dnode_has_flags( dnode, DF_IS_UNALIASED )) {
+        enode_reset_all_keyword_flags(enode);
+        enode_set_flags( enode, EF_IS_UNALIASED );
+    }
+    if( dnode_has_flags( dnode, DF_IS_LOCAL )) {
+        enode_reset_all_keyword_flags(enode);
+        enode_set_flags( enode, EF_IS_LOCAL );
+    }
+    if( dnode_has_flags( dnode, DF_IS_READLOCAL )) {
+        enode_reset_all_keyword_flags(enode);
+        enode_set_flags( enode, EF_IS_READLOCAL );
+    }
+    if( dnode_has_flags( dnode, DF_IS_MUTABLE )) {
+        enode_reset_all_keyword_flags(enode);
+        enode_set_flags( enode, EF_IS_MUTABLE );
+    }
+}
+
+void enode_reset_all_keyword_flags( ENODE *enode ) {
+    enode_flag_t keyword_flags =
+        EF_IS_READONLY |
+        EF_IS_IMMUTABLE |
+        EF_IS_UNALIASED |
+        EF_IS_LOCAL |
+        EF_IS_READLOCAL |
+        EF_IS_MUTABLE;
+    enode_reset_flags( enode, keyword_flags );
+}
+
+void enode_append_to_dnode_keyword_flags( ENODE *enode, DNODE *dnode )
+{
+    assert( enode );
+    assert( dnode );
+    if( enode_has_flags( enode, EF_IS_READONLY )) {
+        enode_reset_all_keyword_flags(enode);
+        dnode_set_flags( dnode, DF_IS_READONLY );
+    }
+    if( enode_has_flags( enode, EF_IS_IMMUTABLE )) {
+        enode_reset_all_keyword_flags(enode);
+        dnode_set_flags( dnode, DF_IS_IMMUTABLE );
+    }
+    if( enode_has_flags( enode, EF_IS_UNALIASED )) {
+        enode_reset_all_keyword_flags(enode);
+        dnode_set_flags( dnode, DF_IS_UNALIASED );
+    }
+    if( enode_has_flags( enode, EF_IS_LOCAL )) {
+        enode_reset_all_keyword_flags(enode);
+        dnode_set_flags( dnode, DF_IS_LOCAL );
+    }
+    if( enode_has_flags( enode, EF_IS_READLOCAL )) {
+        enode_reset_all_keyword_flags(enode);
+        dnode_set_flags( dnode, DF_IS_READLOCAL );
+    }
+    if( enode_has_flags( enode, EF_IS_MUTABLE )) {
+        dnode_set_flags( dnode, DF_IS_MUTABLE );
+    }
+}
+
+void enode_append_enode_keyword_flags( ENODE *target, ENODE *source )
+{
+    assert( target );
+    assert( source );
+    if( enode_has_flags( source, EF_IS_READONLY )) {
+        enode_reset_all_keyword_flags(target);
+        enode_set_flags( target, EF_IS_READONLY );
+    }
+    if( enode_has_flags( source, EF_IS_IMMUTABLE )) {
+        enode_reset_all_keyword_flags(target);
+        enode_set_flags( target, EF_IS_IMMUTABLE );
+    }
+    if( enode_has_flags( source, EF_IS_UNALIASED )) {
+        enode_reset_all_keyword_flags(target);
+        enode_set_flags( target, EF_IS_UNALIASED );
+    }
+    if( enode_has_flags( source, EF_IS_LOCAL )) {
+        enode_reset_all_keyword_flags(target);
+        enode_set_flags( target, EF_IS_LOCAL );
+    }
+    if( enode_has_flags( source, EF_IS_READLOCAL )) {
+        enode_reset_all_keyword_flags(target);
+        enode_set_flags( target, EF_IS_READLOCAL );
+    }
+    if( enode_has_flags( source, EF_IS_MUTABLE )) {
+        enode_reset_all_keyword_flags(target);
+        enode_set_flags( target, EF_IS_MUTABLE );
+    }
+}
+
 ENODE *new_enode_varaddr_expr( DNODE *var_dnode, cexception_t *ex )
 {
     ENODE *enode = new_enode( ex );
     enode_set_flags( enode, EF_VARADDR_EXPR );
     enode->value.variable = var_dnode;
-    if( dnode_has_flags( var_dnode, DF_IS_READONLY )) {
-	enode_set_flags( enode, EF_IS_READONLY );
-    }
+    enode_append_from_dnode_keyword_flags( enode, var_dnode );
     return enode;
 }
 

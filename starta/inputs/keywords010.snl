@@ -1,0 +1,188 @@
+// test move reference to array component
+
+use std;
+
+type C = null class {
+    int x;
+}
+
+{
+    unaliased a : array of C = [new C, new C];
+    unaliased c = new C;
+    a[1] <- c;
+}
+{
+    unaliased a : array of C = [new C, new C];
+    mutable c = new C;
+    a[1] <- c;
+}
+{
+    unaliased a : array of C = [new C, new C];
+    local c = new C;
+    a[1] <- c;
+}
+{
+    unaliased a : array of C = [new C, new C];
+    immutable c = new C;
+    a[1] <- c;
+}
+{
+    unaliased a : array of C = [new C, new C];
+    readonly c = new C;
+    a[1] <- c;
+}
+{
+    unaliased a : array of C = [new C, new C];
+    local readonly c = new C;
+    a[1] <- c;
+}
+{
+    mutable a : array of C = [new C, new C];
+    unaliased c = new C;
+    a[1] <- c;
+}
+{
+    mutable a : array of C = [new C, new C];
+    mutable c = new C;
+    a[1] <- c;
+}
+{
+    mutable a : array of C = [new C, new C];
+    local c = new C;
+    a[1] <- c;
+}
+{
+    mutable a : array of C = [new C, new C];
+    immutable c = new C;
+    a[1] <- c;
+}
+{
+    mutable a : array of C = [new C, new C];
+    readonly c = new C;
+    a[1] <- c;
+}
+{
+    mutable a : array of C = [new C, new C];
+    local readonly c = new C;
+    a[1] <- c;
+}
+{
+    local a : array of C = [new C, new C];
+    unaliased c = new C;
+    a[1] <- c;
+}
+{
+    local a : array of C = [new C, new C];
+    mutable c = new C;
+    a[1] <- c;
+}
+{
+    local a : array of C = [new C, new C];
+    local c = new C;
+    a[1] <- c;
+}
+{
+    local a : array of C = [new C, new C];
+    immutable c = new C;
+    a[1] <- c;
+}
+{
+    local a : array of C = [new C, new C];
+    readonly c = new C;
+    a[1] <- c;
+}
+{
+    local a : array of C = [new C, new C];
+    local readonly c = new C;
+    a[1] <- c;
+}
+{
+    immutable a : array of C = [new C, new C];
+    unaliased c = new C;
+    a[1] <- c;
+}
+{
+    immutable a : array of C = [new C, new C];
+    mutable c = new C;
+    a[1] <- c;
+}
+{
+    immutable a : array of C = [new C, new C];
+    local c = new C;
+    a[1] <- c;
+}
+{
+    immutable a : array of C = [new C, new C];
+    immutable c = new C;
+    a[1] <- c;
+}
+{
+    immutable a : array of C = [new C, new C];
+    readonly c = new C;
+    a[1] <- c;
+}
+{
+    immutable a : array of C = [new C, new C];
+    local readonly c = new C;
+    a[1] <- c;
+}
+{
+    readonly a : array of C = [new C, new C];
+    unaliased c = new C;
+    a[1] <- c;
+}
+{
+    readonly a : array of C = [new C, new C];
+    mutable c = new C;
+    a[1] <- c;
+}
+{
+    readonly a : array of C = [new C, new C];
+    local c = new C;
+    a[1] <- c;
+}
+{
+    readonly a : array of C = [new C, new C];
+    immutable c = new C;
+    a[1] <- c;
+}
+{
+    readonly a : array of C = [new C, new C];
+    readonly c = new C;
+    a[1] <- c;
+}
+{
+    readonly a : array of C = [new C, new C];
+    local readonly c = new C;
+    a[1] <- c;
+}
+{
+    local readonly a : array of C = [new C, new C];
+    unaliased c = new C;
+    a[1] <- c;
+}
+{
+    local readonly a : array of C = [new C, new C];
+    mutable c = new C;
+    a[1] <- c;
+}
+{
+    local readonly a : array of C = [new C, new C];
+    local c = new C;
+    a[1] <- c;
+}
+{
+    local readonly a : array of C = [new C, new C];
+    immutable c = new C;
+    a[1] <- c;
+}
+{
+    local readonly a : array of C = [new C, new C];
+    readonly c = new C;
+    a[1] <- c;
+}
+{
+    local readonly a : array of C = [new C, new C];
+    local readonly c = new C;
+    a[1] <- c;
+}

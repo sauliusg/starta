@@ -41,8 +41,8 @@ type bool = {
     }
 }
 
-readonly false = 0b;
-readonly true = 1b;
+final false = 0b;
+final true = 1b;
 
 type int;
 
@@ -1091,7 +1091,7 @@ type string = ? : ref {
     size = sizeof native "char*";
     kind = string;
     reference;
-    immutable;
+    mutability = 0;
     suffix = "";
 
     inline bytecode operator "+" ( s1, s2 : string ) : string
@@ -1188,7 +1188,7 @@ type string = ? : ref {
 # null character.
 #
 
-inline bytecode function length( m : ref ) : int
+inline bytecode function length( local readonly m : ref ) : int
 {
     LENGTH
 }

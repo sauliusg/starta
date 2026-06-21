@@ -30,7 +30,7 @@ function hn( int x; array of int m ) : float
 
 function kn( int x; array of int m ) : float
 {
-    var n : array of int = m;
+    readonly n : array of int = m;
     x = x + 1;
     return 0.0
 }

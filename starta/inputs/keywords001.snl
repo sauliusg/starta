@@ -1,0 +1,296 @@
+// test copy to root
+
+use std;
+
+type C = null class {
+    string name;
+}
+
+{
+    unaliased a1 = new C;
+    unaliased a2 = new C;
+
+    a1 = a2;
+    unaliased a3 = a2;
+    unaliased a4: C = a2;
+}
+{
+    unaliased a1 = new C;
+    mutable a2 = new C;
+
+    a1 = a2;
+    unaliased a3 = a2;
+    unaliased a4: C = a2;
+}
+{
+    unaliased a1 = new C;
+    local a2 = new C;
+
+    a1 = a2;
+    unaliased a3 = a2;
+    unaliased a4: C = a2;
+}
+{
+    unaliased a1 = new C;
+    immutable a2 = new C;
+
+    a1 = a2;
+    unaliased a3 = a2;
+    unaliased a4: C = a2;
+}
+{
+    unaliased a1 = new C;
+    readonly a2 = new C;
+
+    a1 = a2;
+    unaliased a3 = a2;
+    unaliased a4: C = a2;
+}
+{
+    unaliased a1 = new C;
+    local readonly a2 = new C;
+
+    a1 = a2;
+    unaliased a3 = a2;
+    unaliased a4: C = a2;
+}
+{
+    mutable a1 = new C;
+    unaliased a2 = new C;
+
+    a1 = a2;
+    mutable a3 = a2;
+    mutable a4: C = a2;
+}
+{
+    mutable a1 = new C;
+    mutable a2 = new C;
+
+    a1 = a2;
+    mutable a3 = a2;
+    mutable a4: C = a2;
+}
+{
+    mutable a1 = new C;
+    local a2 = new C;
+
+    a1 = a2;
+    mutable a3 = a2;
+    mutable a4: C = a2;
+}
+{
+    mutable a1 = new C;
+    immutable a2 = new C;
+
+    a1 = a2;
+    mutable a3 = a2;
+    mutable a4: C = a2;
+}
+{
+    mutable a1 = new C;
+    readonly a2 = new C;
+
+    a1 = a2;
+    mutable a3 = a2;
+    mutable a4: C = a2;
+}
+{
+    mutable a1 = new C;
+    local readonly a2 = new C;
+
+    a1 = a2;
+    mutable a3 = a2;
+    mutable a4: C = a2;
+}
+{
+    local a1 = new C;
+    unaliased a2 = new C;
+
+    a1 = a2;
+    local a3 = a2;
+    local a4: C = a2;
+}
+{
+    local a1 = new C;
+    mutable a2 = new C;
+
+    a1 = a2;
+    local a3 = a2;
+    local a4: C = a2;
+}
+{
+    local a1 = new C;
+    local a2 = new C;
+
+    a1 = a2;
+    local a3 = a2;
+    local a4: C = a2;
+}
+{
+    local a1 = new C;
+    immutable a2 = new C;
+
+    a1 = a2;
+    local a3 = a2;
+    local a4: C = a2;
+}
+{
+    local a1 = new C;
+    readonly a2 = new C;
+
+    a1 = a2;
+    local a3 = a2;
+    local a4: C = a2;
+}
+{
+    local a1 = new C;
+    local readonly a2 = new C;
+
+    a1 = a2;
+    local a3 = a2;
+    local a4: C = a2;
+}
+{
+    immutable a1 = new C;
+    unaliased a2 = new C;
+
+    a1 = a2;
+    immutable a3 = a2;
+    immutable a4: C = a2;
+}
+{
+    immutable a1 = new C;
+    mutable a2 = new C;
+
+    a1 = a2;
+    immutable a3 = a2;
+    immutable a4: C = a2;
+}
+{
+    immutable a1 = new C;
+    local a2 = new C;
+
+    a1 = a2;
+    immutable a3 = a2;
+    immutable a4: C = a2;
+}
+{
+    immutable a1 = new C;
+    immutable a2 = new C;
+
+    a1 = a2;
+    immutable a3 = a2;
+    immutable a4: C = a2;
+}
+{
+    immutable a1 = new C;
+    readonly a2 = new C;
+
+    a1 = a2;
+    immutable a3 = a2;
+    immutable a4: C = a2;
+}
+{
+    immutable a1 = new C;
+    local readonly a2 = new C;
+
+    a1 = a2;
+    immutable a3 = a2;
+    immutable a4: C = a2;
+}
+{
+    readonly a1 = new C;
+    unaliased a2 = new C;
+
+    a1 = a2;
+    readonly a3 = a2;
+    readonly a4: C = a2;
+}
+{
+    readonly a1 = new C;
+    mutable a2 = new C;
+
+    a1 = a2;
+    readonly a3 = a2;
+    readonly a4: C = a2;
+}
+{
+    readonly a1 = new C;
+    local a2 = new C;
+
+    a1 = a2;
+    readonly a3 = a2;
+    readonly a4: C = a2;
+}
+{
+    readonly a1 = new C;
+    immutable a2 = new C;
+
+    a1 = a2;
+    readonly a3 = a2;
+    readonly a4: C = a2;
+}
+{
+    readonly a1 = new C;
+    readonly a2 = new C;
+
+    a1 = a2;
+    readonly a3 = a2;
+    readonly a4: C = a2;
+}
+{
+    readonly a1 = new C;
+    local readonly a2 = new C;
+
+    a1 = a2;
+    readonly a3 = a2;
+    readonly a4: C = a2;
+}
+{
+    local readonly a1 = new C;
+    unaliased a2 = new C;
+
+    a1 = a2;
+    local readonly a3 = a2;
+    local readonly a4: C = a2;
+}
+{
+    local readonly a1 = new C;
+    mutable a2 = new C;
+
+    a1 = a2;
+    local readonly a3 = a2;
+    local readonly a4: C = a2;
+}
+{
+    local readonly a1 = new C;
+    local a2 = new C;
+
+    a1 = a2;
+    local readonly a3 = a2;
+    local readonly a4: C = a2;
+}
+{
+    local readonly a1 = new C;
+    immutable a2 = new C;
+
+    a1 = a2;
+    local readonly a3 = a2;
+    local readonly a4: C = a2;
+}
+{
+    local readonly a1 = new C;
+    readonly a2 = new C;
+
+    a1 = a2;
+    local readonly a3 = a2;
+    local readonly a4: C = a2;
+}
+{
+    local readonly a1 = new C;
+    local readonly a2 = new C;
+
+    a1 = a2;
+    local readonly a3 = a2;
+    local readonly a4: C = a2;
+}

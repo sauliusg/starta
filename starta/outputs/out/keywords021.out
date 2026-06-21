@@ -1,0 +1,5 @@
+./sl: inputs/keywords021.snl(9,37): ERROR, incompatible keywords for assignment to root variable 'c1' - 'unaliased = mutable' is not allowed.
+    unaliased c1 = new C.with_int(5);
+                                    ^
+./sl: 1 error(s) detected
+

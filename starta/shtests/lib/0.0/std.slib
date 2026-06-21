@@ -7,7 +7,7 @@ type string = {
     size = sizeof native "char*";
     kind = string;
     reference;
-    immutable;
+    mutability = 0;
     suffix = "";
 
     inline bytecode operator "." ( i : string )

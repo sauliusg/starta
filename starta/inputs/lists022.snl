@@ -40,7 +40,7 @@ type list of T = ? : ref {
 
 } // type "list of T"
 
-    function next( l : list of type T) : list of type T
+    function next( mutable l : list of type T) : list of type T
 {
     return l.next;
 }

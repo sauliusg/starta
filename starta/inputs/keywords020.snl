@@ -1,0 +1,22 @@
+// test constructor keyword on default constructors when assigning newly allocated object to variable
+
+use std;
+
+{
+    class C {
+        mutable constructor () {}
+    }
+    unaliased c1 = new C;
+}
+{
+    class C {
+        local constructor () {}
+    }
+    unaliased c1 = new C;
+}
+{
+    class C {
+        constructor /* local by default */ () {}
+    }
+    unaliased c1 = new C;
+}

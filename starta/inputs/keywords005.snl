@@ -1,0 +1,192 @@
+// test copy reference to struct component
+
+use std;
+
+type C = null class {
+    int x;
+}
+
+type D = null class {
+    C c;
+}
+
+{
+    unaliased d = new D;
+    unaliased c = new C;
+    d.c = c;
+}
+{
+    unaliased d = new D;
+    mutable c = new C;
+    d.c = c;
+}
+{
+    unaliased d = new D;
+    local c = new C;
+    d.c = c;
+}
+{
+    unaliased d = new D;
+    immutable c = new C;
+    d.c = c;
+}
+{
+    unaliased d = new D;
+    readonly c = new C;
+    d.c = c;
+}
+{
+    unaliased d = new D;
+    local readonly c = new C;
+    d.c = c;
+}
+{
+    mutable d = new D;
+    unaliased c = new C;
+    d.c = c;
+}
+{
+    mutable d = new D;
+    mutable c = new C;
+    d.c = c;
+}
+{
+    mutable d = new D;
+    local c = new C;
+    d.c = c;
+}
+{
+    mutable d = new D;
+    immutable c = new C;
+    d.c = c;
+}
+{
+    mutable d = new D;
+    readonly c = new C;
+    d.c = c;
+}
+{
+    mutable d = new D;
+    local readonly c = new C;
+    d.c = c;
+}
+{
+    local d = new D;
+    unaliased c = new C;
+    d.c = c;
+}
+{
+    local d = new D;
+    mutable c = new C;
+    d.c = c;
+}
+{
+    local d = new D;
+    local c = new C;
+    d.c = c;
+}
+{
+    local d = new D;
+    immutable c = new C;
+    d.c = c;
+}
+{
+    local d = new D;
+    readonly c = new C;
+    d.c = c;
+}
+{
+    local d = new D;
+    local readonly c = new C;
+    d.c = c;
+}
+{
+    immutable d = new D;
+    unaliased c = new C;
+    d.c = c;
+}
+{
+    immutable d = new D;
+    mutable c = new C;
+    d.c = c;
+}
+{
+    immutable d = new D;
+    local c = new C;
+    d.c = c;
+}
+{
+    immutable d = new D;
+    immutable c = new C;
+    d.c = c;
+}
+{
+    immutable d = new D;
+    readonly c = new C;
+    d.c = c;
+}
+{
+    immutable d = new D;
+    local readonly c = new C;
+    d.c = c;
+}
+{
+    readonly d = new D;
+    unaliased c = new C;
+    d.c = c;
+}
+{
+    readonly d = new D;
+    mutable c = new C;
+    d.c = c;
+}
+{
+    readonly d = new D;
+    local c = new C;
+    d.c = c;
+}
+{
+    readonly d = new D;
+    immutable c = new C;
+    d.c = c;
+}
+{
+    readonly d = new D;
+    readonly c = new C;
+    d.c = c;
+}
+{
+    readonly d = new D;
+    local readonly c = new C;
+    d.c = c;
+}
+{
+    local readonly d = new D;
+    unaliased c = new C;
+    d.c = c;
+}
+{
+    local readonly d = new D;
+    mutable c = new C;
+    d.c = c;
+}
+{
+    local readonly d = new D;
+    local c = new C;
+    d.c = c;
+}
+{
+    local readonly d = new D;
+    immutable c = new C;
+    d.c = c;
+}
+{
+    local readonly d = new D;
+    readonly c = new C;
+    d.c = c;
+}
+{
+    local readonly d = new D;
+    local readonly c = new C;
+    d.c = c;
+}

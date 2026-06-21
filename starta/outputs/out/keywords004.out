@@ -1,0 +1,11 @@
+./sl: inputs/keywords004.snl(23,13): ERROR, incompatible keywords for assignment to component - 'immutable.component <- unaliased' is not allowed.
+    a.x <- 5;
+            ^
+./sl: inputs/keywords004.snl(27,13): ERROR, incompatible keywords for assignment to component - 'readonly.component <- unaliased' is not allowed.
+    a.x <- 5;
+            ^
+./sl: inputs/keywords004.snl(31,13): ERROR, incompatible keywords for assignment to component - 'local readonly.component <- unaliased' is not allowed.
+    a.x <- 5;
+            ^
+./sl: 3 error(s) detected
+

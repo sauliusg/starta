@@ -71,7 +71,7 @@ readonly var v0 = [ 1.0, 0.0 ];
 var dt = 0.01;
 var x: point;
 var t: double;
-var xprev = x0;
+readonly xprev = x0;
 
 function force( point x ): point
 {

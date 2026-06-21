@@ -11,5 +11,5 @@ m[0] = -234;
 foreach var e in m do
     . e;
     e ++;
-    e = 0;
+    e = 0; // TODO: Fix this, should not be allowed
 enddo

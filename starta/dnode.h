@@ -25,17 +25,16 @@ typedef enum {
     DF_NONE        = 0x00,
     DF_BYTECODE    = 0x01,
     DF_INLINE      = 0x02,
-    DF_IS_READONLY = 0x04,
-    DF_FNPROTO     = 0x08,
-    DF_HAS_OFFSET  = 0x10,
-    DF_HAS_INITIALISER = 0x20,
-    DF_LOOP_HAS_VAL    = 0x40, /* describes 'for' loops that need extra
+    DF_FNPROTO     = 0x04,
+    DF_HAS_OFFSET  = 0x08,
+    DF_HAS_INITIALISER = 0x10,
+    DF_LOOP_HAS_VAL    = 0x20, /* describes 'for' loops that need extra
 				  value on top of the evluation stack. */
-    DF_IS_IMMUTABLE    = 0x080,
-    DF_CYCLES_BROKEN   = 0x100,
-    DF_VISITED         = 0x200, /* Specifies that the node has been
+    
+    DF_CYCLES_BROKEN   = 0x40,
+    DF_VISITED         = 0x80, /* Specifies that the node has been
                                    visited during the cycle search. */
-    DF_ACCESSIBLE      = 0x400, /* This flag is set when rcount >
+    DF_ACCESSIBLE      = 0x100, /* This flag is set when rcount >
                                    rcount2 for the given DNODE,
                                    indicating that there are external
                                    ponters (roots) leading to this
@@ -45,7 +44,21 @@ typedef enum {
                                    counts come from cycle references,
                                    and the node can be safely
                                    collected. */
+    
+    // Flags used for shared keyword semantics.
+    // No more than one flag must be on at a time from these 5 keyword flags.
+    DF_IS_READONLY = 0x200,
+    DF_IS_IMMUTABLE = 0x400,
+    DF_IS_UNALIASED = 0x800,
+    DF_IS_LOCAL = 0x1000,
+    DF_IS_MUTABLE = 0x2000,
+    DF_IS_READLOCAL = 0x4000, // used for 'local readonly' combination
+
+    DF_IS_FINAL = 0x8000, /* Final variables can only be assigned once (keyword idea from Java) */
 } dnode_flag_t;
+
+void dnode_remove_all_aliases(DNODE *node);
+void dnode_transfer_all_aliases(DNODE *source, DNODE *target);
 
 void delete_dnode( DNODE *node );
 void dnode_traverse_rcount2( DNODE *dnode );
@@ -87,7 +100,7 @@ DNODE *new_dnode_exception( char *exception_name,
 DNODE* new_dnode_constant( char *name, const_value_t *value,
 			   cexception_t *ex );
 
-DNODE *new_dnode_return_value( TNODE *retval_type, cexception_t *ex );
+DNODE *new_dnode_return_value( TNODE *retval_type, dnode_flag_t flags, cexception_t *ex );
 
 DNODE* new_dnode_function( char *name,
                            DNODE *volatile *parameters,
@@ -140,6 +153,8 @@ DNODE *dnode_reset_flags( DNODE *dnode, dnode_flag_t flags );
 DNODE *dnode_copy_flags( DNODE *dnode, dnode_flag_t flags );
 
 int dnode_has_flags( DNODE *dnode, dnode_flag_t flags );
+
+int dnode_count_total_shared_state_keyword_flags( dnode_flag_t flags );
 
 int dnode_has_initialiser( DNODE *dnode );
 
@@ -247,6 +262,10 @@ DNODE *dnode_rename( DNODE *dnode, char *name, cexception_t *ex );
 
 DNODE *dnode_function_args( DNODE *dnode );
 
+DNODE *dnode_retvals( DNODE* dnode );
+
+int dnode_retval_nr( DNODE* dnode );
+
 DNODE *dnode_insert_code_fixup( DNODE *dnode, FIXUP *fixup );
 
 DNODE *dnode_adjust_code_fixups( DNODE *dnode, ssize_t address );
@@ -321,5 +340,8 @@ void dnode_print_allocated_to_stderr();
 void dnode_fprint_allocated( FILE *fp );
 
 void null_allocated_dnodes(void);
+
+void dnode_insert_aliases( DNODE *unaliased_dnode, DNODE *local_dnode );
+DNODE *dnode_unaliased_first_local_alias( DNODE *unaliased_dnode );
 
 #endif

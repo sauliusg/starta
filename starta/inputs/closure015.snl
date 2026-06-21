@@ -2,12 +2,12 @@
 use * from std;
 
 var fff = closure function( x, y : float ): float
-local {
+inner {
     var a, b, c, s = 1, 2, 3, "va va";
 }
 { 
-  . local.a; . local.b; . local.c;
-  . local.s;
+  . inner.a; . inner.b; . inner.c;
+  . inner.s;
   return x - y;
 };
 

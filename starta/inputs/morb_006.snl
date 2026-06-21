@@ -15,16 +15,16 @@ function x5(): int begin return(0);  end;
 function a( k: int; y1, y2, y3, y4, y5 : function()->(int) ): int
 {
     var b = closure function()->(int)
-    local {
+    inner {
         k: int = k;
         y1, y2, y3, y4: function()->(int) = y1, y2, y3, y4;
     }
     {
-        local.k = local.k - 1;
-        // Assign the 'local.self' value explicitly to a variable so
+        inner.k = inner.k - 1;
+        // Assign the 'inner.self' value explicitly to a variable so
         // that its type and purpose are evident (S.G. 2019-04-18):
-        var b: function ()->(int) = local.self;
-        return a(local.k, b, local.y1, local.y2, local.y3, local.y4);
+        var b: function ()->(int) = inner.self;
+        return a(inner.k, b, inner.y1, inner.y2, inner.y3, inner.y4);
     };
 
     if k <= 0 then

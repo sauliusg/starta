@@ -1,9 +1,36 @@
-#--*- Java -*--
-# Starta compiler tests.
-#
-# Check the new compiler features...
-#
+//--*- Java -*--
+// Starta compiler tests.
+//
+// Check the move assignemnt compiler feature.
+//
 
 use std;
 
-. "Feature: ...";
+. "Test unaliased restrictions";
+
+{
+    unaliased m : array of array of int = new int[100][200];
+
+    struct S {int x; string n};
+
+    unaliased s : S = struct S {x => 22, n => "S name"};
+
+    {
+        local a : array [] of int = m[10];
+        // local x : S = s;
+        local n : string = s.n;
+
+        // immutable c <- m; // ERROR?
+        immutable b <- s; // ERROR (!)
+    }
+
+    immutable d <- m;
+
+    . (m == null ? "NULL" : "array"); 
+    . (d == null ? "NULL" : "array");
+
+
+    immutable e <- s;
+
+    . e.n;
+}

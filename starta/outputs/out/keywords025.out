@@ -1,0 +1,17 @@
+./sl: inputs/keywords025.snl(31,31): ERROR, Cannot access readonly field 'b1' through immutable expression.
+        local readonly b1 = c.b1; // ERROR
+                              ^
+./sl: inputs/keywords025.snl(74,18): ERROR, incompatible keywords for assignment to component - 'readonly.component <- unaliased' is not allowed.
+    c.b.a = new A; // ERROR
+                 ^
+./sl: inputs/keywords025.snl(88,17): ERROR, incompatible keywords for assignment to component - 'immutable.component <- unaliased' is not allowed.
+    c.b <- new B; // OK (FIXME: Currently error)
+                ^
+./sl: inputs/keywords025.snl(89,14): ERROR, incompatible keywords for assignment to component - 'immutable.component <- unaliased' is not allowed.
+    c.b.x = 5; // ERROR
+             ^
+./sl: inputs/keywords025.snl(90,21): ERROR, incompatible keywords for assignment to component - 'immutable.component <- unaliased' is not allowed.
+    c.b2[0] <- new B; // ERROR
+                    ^
+./sl: 5 error(s) detected
+

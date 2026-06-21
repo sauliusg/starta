@@ -1,19 +1,19 @@
-./sl: inputs/foreach009.snl(13,24): ERROR, can not assign to a readonly component
+./sl: inputs/foreach009.snl(13,24): ERROR, incompatible keywords for assignment to component - 'readonly.component <- unaliased' is not allowed.
 foreach s.counter in a do
                        ^
-./sl: inputs/foreach009.snl(15,15): ERROR, can not assign to a readonly component
+./sl: inputs/foreach009.snl(15,15): ERROR, incompatible keywords for assignment to component - 'readonly.component <- unaliased' is not allowed.
     s.counter ++;
               ^
-./sl: inputs/foreach009.snl(20,24): ERROR, can not assign to a readonly component
+./sl: inputs/foreach009.snl(20,24): ERROR, incompatible keywords for assignment to component - 'readonly.component <- unaliased' is not allowed.
 foreach s.counter in a do
                        ^
-./sl: inputs/foreach009.snl(28,19): ERROR, can not assign to a readonly component
+./sl: inputs/foreach009.snl(28,19): ERROR, incompatible keywords for assignment to component - 'readonly.component <- unaliased' is not allowed.
 foreach m[0] in a do
                   ^
-./sl: inputs/foreach009.snl(30,9): ERROR, can not assign to a readonly component
+./sl: inputs/foreach009.snl(30,9): ERROR, incompatible keywords for assignment to component - 'readonly.component <- unaliased' is not allowed.
     m[0]++;
         ^
-./sl: inputs/foreach009.snl(35,19): ERROR, can not assign to a readonly component
+./sl: inputs/foreach009.snl(35,19): ERROR, incompatible keywords for assignment to component - 'readonly.component <- unaliased' is not allowed.
 foreach m[0] in a do
                   ^
 ./sl: 6 error(s) detected

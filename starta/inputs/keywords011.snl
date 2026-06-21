@@ -1,0 +1,38 @@
+// test int component inc/dec
+
+use std;
+
+type C = null class {
+    int x;
+}
+
+{
+    unaliased c = new C;
+    c.x++;
+    c.x--;
+}
+{
+    mutable c = new C;
+    c.x++;
+    c.x--;
+}
+{
+    local c = new C;
+    c.x++;
+    c.x--;
+}
+{
+    immutable c = new C;
+    c.x++;
+    c.x--;
+}
+{
+    readonly c = new C;
+    c.x++;
+    c.x--;
+}
+{
+    local readonly c = new C;
+    c.x++;
+    c.x--;
+}

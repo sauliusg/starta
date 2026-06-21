@@ -1,0 +1,14 @@
+// test assigning local to local in higher scope/subscope
+
+use std;
+
+class A {
+}
+
+{
+    local a = new A;
+    {
+        local b = new A;
+        a = b; // ERROR
+    }
+}

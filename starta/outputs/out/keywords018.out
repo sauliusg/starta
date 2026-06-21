@@ -1,0 +1,68 @@
+./sl: inputs/keywords018.snl(10,11): ERROR, incompatible keywords for assignment to root variable 'self' - 'unaliased = unaliased' is not allowed.
+    c1->m();
+          ^
+./sl: inputs/keywords018.snl(17,11): ERROR, incompatible keywords for assignment to root variable 'self' - 'unaliased = mutable' is not allowed.
+    c1->m();
+          ^
+./sl: inputs/keywords018.snl(24,11): ERROR, incompatible keywords for assignment to root variable 'self' - 'unaliased = local' is not allowed.
+    c1->m();
+          ^
+./sl: inputs/keywords018.snl(31,11): ERROR, incompatible keywords for assignment to root variable 'self' - 'unaliased = immutable' is not allowed.
+    c1->m();
+          ^
+./sl: inputs/keywords018.snl(38,11): ERROR, incompatible keywords for assignment to root variable 'self' - 'unaliased = readonly' is not allowed.
+    c1->m();
+          ^
+./sl: inputs/keywords018.snl(45,11): ERROR, incompatible keywords for assignment to root variable 'self' - 'unaliased = local readonly' is not allowed.
+    c1->m();
+          ^
+./sl: inputs/keywords018.snl(52,11): ERROR, incompatible keywords for assignment to root variable 'self' - 'mutable = unaliased' is not allowed.
+    c1->m();
+          ^
+./sl: inputs/keywords018.snl(66,11): ERROR, incompatible keywords for assignment to root variable 'self' - 'mutable = local' is not allowed.
+    c1->m();
+          ^
+./sl: inputs/keywords018.snl(73,11): ERROR, incompatible keywords for assignment to root variable 'self' - 'mutable = immutable' is not allowed.
+    c1->m();
+          ^
+./sl: inputs/keywords018.snl(80,11): ERROR, incompatible keywords for assignment to root variable 'self' - 'mutable = readonly' is not allowed.
+    c1->m();
+          ^
+./sl: inputs/keywords018.snl(87,11): ERROR, incompatible keywords for assignment to root variable 'self' - 'mutable = local readonly' is not allowed.
+    c1->m();
+          ^
+./sl: inputs/keywords018.snl(115,11): ERROR, incompatible keywords for assignment to root variable 'self' - 'local = immutable' is not allowed.
+    c1->m();
+          ^
+./sl: inputs/keywords018.snl(122,11): ERROR, incompatible keywords for assignment to root variable 'self' - 'local = readonly' is not allowed.
+    c1->m();
+          ^
+./sl: inputs/keywords018.snl(129,11): ERROR, incompatible keywords for assignment to root variable 'self' - 'local = local readonly' is not allowed.
+    c1->m();
+          ^
+./sl: inputs/keywords018.snl(136,11): ERROR, incompatible keywords for assignment to root variable 'self' - 'immutable = unaliased' is not allowed.
+    c1->m();
+          ^
+./sl: inputs/keywords018.snl(143,11): ERROR, incompatible keywords for assignment to root variable 'self' - 'immutable = mutable' is not allowed.
+    c1->m();
+          ^
+./sl: inputs/keywords018.snl(150,11): ERROR, incompatible keywords for assignment to root variable 'self' - 'immutable = local' is not allowed.
+    c1->m();
+          ^
+./sl: inputs/keywords018.snl(164,11): ERROR, incompatible keywords for assignment to root variable 'self' - 'immutable = readonly' is not allowed.
+    c1->m();
+          ^
+./sl: inputs/keywords018.snl(171,11): ERROR, incompatible keywords for assignment to root variable 'self' - 'immutable = local readonly' is not allowed.
+    c1->m();
+          ^
+./sl: inputs/keywords018.snl(178,11): ERROR, incompatible keywords for assignment to root variable 'self' - 'readonly = unaliased' is not allowed.
+    c1->m();
+          ^
+./sl: inputs/keywords018.snl(192,11): ERROR, incompatible keywords for assignment to root variable 'self' - 'readonly = local' is not allowed.
+    c1->m();
+          ^
+./sl: inputs/keywords018.snl(213,11): ERROR, incompatible keywords for assignment to root variable 'self' - 'readonly = local readonly' is not allowed.
+    c1->m();
+          ^
+./sl: 22 error(s) detected
+

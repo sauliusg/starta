@@ -1,32 +1,26 @@
-./sl: inputs/err-readonly004.snl(19,9): ERROR, can not assign to a readonly component
+./sl: inputs/err-readonly004.snl(19,9): ERROR, incompatible keywords for assignment to component - 'readonly.component <- unaliased' is not allowed.
 m[0] = 5; // ERROR, cannot assign a readonly component
         ^
-./sl: inputs/err-readonly004.snl(24,6): ERROR, can not assign readonly content to variable 'a'
+./sl: inputs/err-readonly004.snl(24,6): ERROR, incompatible keywords for assignment to root variable 'a' - 'mutable = readonly' is not allowed.
 a = n; // ERROR, can not assign readonly content to variable 'a'
      ^
-./sl: inputs/err-readonly004.snl(33,14): ERROR, can not assign to a readonly component
+./sl: inputs/err-readonly004.snl(30,38): ERROR, Shared state keywords are not allowed for value type 'int'
+readonly int mm[][] = new int[10][20];
+                                     ^
+./sl: inputs/err-readonly004.snl(33,14): ERROR, incompatible keywords for assignment to component - 'readonly.component <- unaliased' is not allowed.
 mm[1][1] = 10; // ERROR, can not assign to a readonly component
              ^
-./sl: inputs/err-readonly004.snl(34,21): ERROR, can not assign to a readonly component
+./sl: inputs/err-readonly004.snl(34,21): ERROR, incompatible keywords for assignment to component - 'readonly.component <- unaliased' is not allowed.
 mm[9] = new int [11]; // ERROR, can not assign to a readonly component
                     ^
-./sl: inputs/err-readonly004.snl(36,8): ERROR, can not assign to the readonly variable 'mm'
-mm = nn; // ERROR, can not assign to the readonly variable 'mm'
-       ^
-./sl: inputs/err-readonly004.snl(39,14): ERROR, can not assign readonly content
+./sl: inputs/err-readonly004.snl(38,14): ERROR, incompatible keywords for assignment to component - 'mutable.component = readonly' is not allowed.
 nn[1] = mm[1]; // ERROR, can not assign readonly content
              ^
-./sl: inputs/err-readonly004.snl(41,16): ERROR, can not assign readonly content to variable 'nn'
-mm, nn = nn, mm; // ERROR, can not assign to the readonly variable 'mm'
-               ^
-./sl: inputs/err-readonly004.snl(41,16): ERROR, can not assign to the readonly variable 'mm'
-mm, nn = nn, mm; // ERROR, can not assign to the readonly variable 'mm'
-               ^
-./sl: inputs/err-readonly004.snl(44,28): ERROR, can not assign readonly content
+./sl: inputs/err-readonly004.snl(42,28): ERROR, incompatible keywords for assignment to component - 'mutable.component = readonly' is not allowed.
 mm[1], nn[0] = nn[2], mm[1]; // ERROR, can not assign to a readonly component
                            ^
-./sl: inputs/err-readonly004.snl(44,28): ERROR, can not assign to a readonly component
+./sl: inputs/err-readonly004.snl(42,28): ERROR, incompatible keywords for assignment to component - 'readonly.component = mutable' is not allowed.
 mm[1], nn[0] = nn[2], mm[1]; // ERROR, can not assign to a readonly component
                            ^
-./sl: 10 error(s) detected
+./sl: 8 error(s) detected
 

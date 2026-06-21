@@ -30,4 +30,6 @@ TNODE *new_tnode_with_concrete_types( TNODE *tnode_with_generics,
                                       int *has_generics,
                                       cexception_t *ex );
 
+int tnode_retval_nr( TNODE *tnode );
+
 #endif

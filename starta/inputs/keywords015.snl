@@ -1,0 +1,224 @@
+// test return from function
+
+use std;
+
+type C = null class {
+    int x;
+}
+
+{
+    function f() : unaliased C {
+        unaliased c1 = new C;
+        return c1;
+    }
+}
+{
+    function f() : unaliased C {
+        mutable c1 = new C;
+        return c1;
+    }
+}
+{
+    function f() : unaliased C {
+        local c1 = new C;
+        return c1;
+    }
+}
+{
+    function f() : unaliased C {
+        immutable c1 = new C;
+        return c1;
+    }
+}
+{
+    function f() : unaliased C {
+        readonly c1 = new C;
+        return c1;
+    }
+}
+{
+    function f() : unaliased C {
+        local readonly c1 = new C;
+        return c1;
+    }
+}
+{
+    function f() : mutable C {
+        unaliased c1 = new C;
+        return c1;
+    }
+}
+{
+    function f() : mutable C {
+        mutable c1 = new C;
+        return c1;
+    }
+}
+{
+    function f() : mutable C {
+        local c1 = new C;
+        return c1;
+    }
+}
+{
+    function f() : mutable C {
+        immutable c1 = new C;
+        return c1;
+    }
+}
+{
+    function f() : mutable C {
+        readonly c1 = new C;
+        return c1;
+    }
+}
+{
+    function f() : mutable C {
+        local readonly c1 = new C;
+        return c1;
+    }
+}
+{
+    function f() : local C {
+        unaliased c1 = new C;
+        return c1;
+    }
+}
+{
+    function f() : local C {
+        mutable c1 = new C;
+        return c1;
+    }
+}
+{
+    function f() : local C {
+        local c1 = new C;
+        return c1;
+    }
+}
+{
+    function f() : local C {
+        immutable c1 = new C;
+        return c1;
+    }
+}
+{
+    function f() : local C {
+        readonly c1 = new C;
+        return c1;
+    }
+}
+{
+    function f() : local C {
+        local readonly c1 = new C;
+        return c1;
+    }
+}
+{
+    function f() : immutable C {
+        unaliased c1 = new C;
+        return c1;
+    }
+}
+{
+    function f() : immutable C {
+        mutable c1 = new C;
+        return c1;
+    }
+}
+{
+    function f() : immutable C {
+        local c1 = new C;
+        return c1;
+    }
+}
+{
+    function f() : immutable C {
+        immutable c1 = new C;
+        return c1;
+    }
+}
+{
+    function f() : immutable C {
+        readonly c1 = new C;
+        return c1;
+    }
+}
+{
+    function f() : immutable C {
+        local readonly c1 = new C;
+        return c1;
+    }
+}
+{
+    function f() : readonly C {
+        unaliased c1 = new C;
+        return c1;
+    }
+}
+{
+    function f() : readonly C {
+        mutable c1 = new C;
+        return c1;
+    }
+}
+{
+    function f() : readonly C {
+        local c1 = new C;
+        return c1;
+    }
+}
+{
+    function f() : readonly C {
+        immutable c1 = new C;
+        return c1;
+    }
+}
+{
+    function f() : readonly C {
+        readonly c1 = new C;
+        return c1;
+    }
+}
+{
+    function f() : readonly C {
+        local readonly c1 = new C;
+        return c1;
+    }
+}
+{
+    function f() : local readonly C {
+        unaliased c1 = new C;
+        return c1;
+    }
+}
+{
+    function f() : local readonly C {
+        mutable c1 = new C;
+        return c1;
+    }
+}
+{
+    function f() : local readonly C {
+        local c1 = new C;
+        return c1;
+    }
+}
+{
+    function f() : local readonly C {
+        immutable c1 = new C;
+        return c1;
+    }
+}
+{
+    function f() : local readonly C {
+        readonly c1 = new C;
+        return c1;
+    }
+}
+{
+    function f() : local readonly C {
+        local readonly c1 = new C;
+        return c1;
+    }
+}

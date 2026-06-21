@@ -1,0 +1,28 @@
+// test copy int to array component
+
+use std;
+
+{
+    unaliased a : array of int = [4, 2];
+    a[1] = 5;
+}
+{
+    mutable a : array of int = [4, 2];
+    a[1] = 5;
+}
+{
+    local a : array of int = [4, 2];
+    a[1] = 5;
+}
+{
+    immutable a : array of int = [4, 2];
+    a[1] = 5;
+}
+{
+    readonly a : array of int = [4, 2];
+    a[1] = 5;
+}
+{
+    local readonly a : array of int = [4, 2];
+    a[1] = 5;
+}

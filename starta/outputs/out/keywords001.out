@@ -1,0 +1,200 @@
+./sl: inputs/keywords001.snl(13,12): ERROR, incompatible keywords for assignment to root variable 'a1' - 'unaliased = unaliased' is not allowed.
+    a1 = a2;
+           ^
+./sl: inputs/keywords001.snl(14,22): ERROR, incompatible keywords for assignment to root variable 'a3' - 'unaliased = unaliased' is not allowed.
+    unaliased a3 = a2;
+                     ^
+./sl: inputs/keywords001.snl(15,25): ERROR, incompatible keywords for assignment to root variable 'a4' - 'unaliased = unaliased' is not allowed.
+    unaliased a4: C = a2;
+                        ^
+./sl: inputs/keywords001.snl(21,12): ERROR, incompatible keywords for assignment to root variable 'a1' - 'unaliased = mutable' is not allowed.
+    a1 = a2;
+           ^
+./sl: inputs/keywords001.snl(22,22): ERROR, incompatible keywords for assignment to root variable 'a3' - 'unaliased = mutable' is not allowed.
+    unaliased a3 = a2;
+                     ^
+./sl: inputs/keywords001.snl(23,25): ERROR, incompatible keywords for assignment to root variable 'a4' - 'unaliased = mutable' is not allowed.
+    unaliased a4: C = a2;
+                        ^
+./sl: inputs/keywords001.snl(29,12): ERROR, incompatible keywords for assignment to root variable 'a1' - 'unaliased = local' is not allowed.
+    a1 = a2;
+           ^
+./sl: inputs/keywords001.snl(30,22): ERROR, incompatible keywords for assignment to root variable 'a3' - 'unaliased = local' is not allowed.
+    unaliased a3 = a2;
+                     ^
+./sl: inputs/keywords001.snl(31,25): ERROR, incompatible keywords for assignment to root variable 'a4' - 'unaliased = local' is not allowed.
+    unaliased a4: C = a2;
+                        ^
+./sl: inputs/keywords001.snl(37,12): ERROR, incompatible keywords for assignment to root variable 'a1' - 'unaliased = immutable' is not allowed.
+    a1 = a2;
+           ^
+./sl: inputs/keywords001.snl(38,22): ERROR, incompatible keywords for assignment to root variable 'a3' - 'unaliased = immutable' is not allowed.
+    unaliased a3 = a2;
+                     ^
+./sl: inputs/keywords001.snl(39,25): ERROR, incompatible keywords for assignment to root variable 'a4' - 'unaliased = immutable' is not allowed.
+    unaliased a4: C = a2;
+                        ^
+./sl: inputs/keywords001.snl(45,12): ERROR, incompatible keywords for assignment to root variable 'a1' - 'unaliased = readonly' is not allowed.
+    a1 = a2;
+           ^
+./sl: inputs/keywords001.snl(46,22): ERROR, incompatible keywords for assignment to root variable 'a3' - 'unaliased = readonly' is not allowed.
+    unaliased a3 = a2;
+                     ^
+./sl: inputs/keywords001.snl(47,25): ERROR, incompatible keywords for assignment to root variable 'a4' - 'unaliased = readonly' is not allowed.
+    unaliased a4: C = a2;
+                        ^
+./sl: inputs/keywords001.snl(53,12): ERROR, incompatible keywords for assignment to root variable 'a1' - 'unaliased = local readonly' is not allowed.
+    a1 = a2;
+           ^
+./sl: inputs/keywords001.snl(54,22): ERROR, incompatible keywords for assignment to root variable 'a3' - 'unaliased = local readonly' is not allowed.
+    unaliased a3 = a2;
+                     ^
+./sl: inputs/keywords001.snl(55,25): ERROR, incompatible keywords for assignment to root variable 'a4' - 'unaliased = local readonly' is not allowed.
+    unaliased a4: C = a2;
+                        ^
+./sl: inputs/keywords001.snl(61,12): ERROR, incompatible keywords for assignment to root variable 'a1' - 'mutable = unaliased' is not allowed.
+    a1 = a2;
+           ^
+./sl: inputs/keywords001.snl(62,20): ERROR, incompatible keywords for assignment to root variable 'a3' - 'mutable = unaliased' is not allowed.
+    mutable a3 = a2;
+                   ^
+./sl: inputs/keywords001.snl(63,23): ERROR, incompatible keywords for assignment to root variable 'a4' - 'mutable = unaliased' is not allowed.
+    mutable a4: C = a2;
+                      ^
+./sl: inputs/keywords001.snl(77,12): ERROR, incompatible keywords for assignment to root variable 'a1' - 'mutable = local' is not allowed.
+    a1 = a2;
+           ^
+./sl: inputs/keywords001.snl(78,20): ERROR, incompatible keywords for assignment to root variable 'a3' - 'mutable = local' is not allowed.
+    mutable a3 = a2;
+                   ^
+./sl: inputs/keywords001.snl(79,23): ERROR, incompatible keywords for assignment to root variable 'a4' - 'mutable = local' is not allowed.
+    mutable a4: C = a2;
+                      ^
+./sl: inputs/keywords001.snl(85,12): ERROR, incompatible keywords for assignment to root variable 'a1' - 'mutable = immutable' is not allowed.
+    a1 = a2;
+           ^
+./sl: inputs/keywords001.snl(86,20): ERROR, incompatible keywords for assignment to root variable 'a3' - 'mutable = immutable' is not allowed.
+    mutable a3 = a2;
+                   ^
+./sl: inputs/keywords001.snl(87,23): ERROR, incompatible keywords for assignment to root variable 'a4' - 'mutable = immutable' is not allowed.
+    mutable a4: C = a2;
+                      ^
+./sl: inputs/keywords001.snl(93,12): ERROR, incompatible keywords for assignment to root variable 'a1' - 'mutable = readonly' is not allowed.
+    a1 = a2;
+           ^
+./sl: inputs/keywords001.snl(94,20): ERROR, incompatible keywords for assignment to root variable 'a3' - 'mutable = readonly' is not allowed.
+    mutable a3 = a2;
+                   ^
+./sl: inputs/keywords001.snl(95,23): ERROR, incompatible keywords for assignment to root variable 'a4' - 'mutable = readonly' is not allowed.
+    mutable a4: C = a2;
+                      ^
+./sl: inputs/keywords001.snl(101,12): ERROR, incompatible keywords for assignment to root variable 'a1' - 'mutable = local readonly' is not allowed.
+    a1 = a2;
+           ^
+./sl: inputs/keywords001.snl(102,20): ERROR, incompatible keywords for assignment to root variable 'a3' - 'mutable = local readonly' is not allowed.
+    mutable a3 = a2;
+                   ^
+./sl: inputs/keywords001.snl(103,23): ERROR, incompatible keywords for assignment to root variable 'a4' - 'mutable = local readonly' is not allowed.
+    mutable a4: C = a2;
+                      ^
+./sl: inputs/keywords001.snl(133,12): ERROR, incompatible keywords for assignment to root variable 'a1' - 'local = immutable' is not allowed.
+    a1 = a2;
+           ^
+./sl: inputs/keywords001.snl(134,18): ERROR, incompatible keywords for assignment to root variable 'a3' - 'local = immutable' is not allowed.
+    local a3 = a2;
+                 ^
+./sl: inputs/keywords001.snl(135,21): ERROR, incompatible keywords for assignment to root variable 'a4' - 'local = immutable' is not allowed.
+    local a4: C = a2;
+                    ^
+./sl: inputs/keywords001.snl(141,12): ERROR, incompatible keywords for assignment to root variable 'a1' - 'local = readonly' is not allowed.
+    a1 = a2;
+           ^
+./sl: inputs/keywords001.snl(142,18): ERROR, incompatible keywords for assignment to root variable 'a3' - 'local = readonly' is not allowed.
+    local a3 = a2;
+                 ^
+./sl: inputs/keywords001.snl(143,21): ERROR, incompatible keywords for assignment to root variable 'a4' - 'local = readonly' is not allowed.
+    local a4: C = a2;
+                    ^
+./sl: inputs/keywords001.snl(149,12): ERROR, incompatible keywords for assignment to root variable 'a1' - 'local = local readonly' is not allowed.
+    a1 = a2;
+           ^
+./sl: inputs/keywords001.snl(150,18): ERROR, incompatible keywords for assignment to root variable 'a3' - 'local = local readonly' is not allowed.
+    local a3 = a2;
+                 ^
+./sl: inputs/keywords001.snl(151,21): ERROR, incompatible keywords for assignment to root variable 'a4' - 'local = local readonly' is not allowed.
+    local a4: C = a2;
+                    ^
+./sl: inputs/keywords001.snl(157,12): ERROR, incompatible keywords for assignment to root variable 'a1' - 'immutable = unaliased' is not allowed.
+    a1 = a2;
+           ^
+./sl: inputs/keywords001.snl(158,22): ERROR, incompatible keywords for assignment to root variable 'a3' - 'immutable = unaliased' is not allowed.
+    immutable a3 = a2;
+                     ^
+./sl: inputs/keywords001.snl(159,25): ERROR, incompatible keywords for assignment to root variable 'a4' - 'immutable = unaliased' is not allowed.
+    immutable a4: C = a2;
+                        ^
+./sl: inputs/keywords001.snl(165,12): ERROR, incompatible keywords for assignment to root variable 'a1' - 'immutable = mutable' is not allowed.
+    a1 = a2;
+           ^
+./sl: inputs/keywords001.snl(166,22): ERROR, incompatible keywords for assignment to root variable 'a3' - 'immutable = mutable' is not allowed.
+    immutable a3 = a2;
+                     ^
+./sl: inputs/keywords001.snl(167,25): ERROR, incompatible keywords for assignment to root variable 'a4' - 'immutable = mutable' is not allowed.
+    immutable a4: C = a2;
+                        ^
+./sl: inputs/keywords001.snl(173,12): ERROR, incompatible keywords for assignment to root variable 'a1' - 'immutable = local' is not allowed.
+    a1 = a2;
+           ^
+./sl: inputs/keywords001.snl(174,22): ERROR, incompatible keywords for assignment to root variable 'a3' - 'immutable = local' is not allowed.
+    immutable a3 = a2;
+                     ^
+./sl: inputs/keywords001.snl(175,25): ERROR, incompatible keywords for assignment to root variable 'a4' - 'immutable = local' is not allowed.
+    immutable a4: C = a2;
+                        ^
+./sl: inputs/keywords001.snl(189,12): ERROR, incompatible keywords for assignment to root variable 'a1' - 'immutable = readonly' is not allowed.
+    a1 = a2;
+           ^
+./sl: inputs/keywords001.snl(190,22): ERROR, incompatible keywords for assignment to root variable 'a3' - 'immutable = readonly' is not allowed.
+    immutable a3 = a2;
+                     ^
+./sl: inputs/keywords001.snl(191,25): ERROR, incompatible keywords for assignment to root variable 'a4' - 'immutable = readonly' is not allowed.
+    immutable a4: C = a2;
+                        ^
+./sl: inputs/keywords001.snl(197,12): ERROR, incompatible keywords for assignment to root variable 'a1' - 'immutable = local readonly' is not allowed.
+    a1 = a2;
+           ^
+./sl: inputs/keywords001.snl(198,22): ERROR, incompatible keywords for assignment to root variable 'a3' - 'immutable = local readonly' is not allowed.
+    immutable a3 = a2;
+                     ^
+./sl: inputs/keywords001.snl(199,25): ERROR, incompatible keywords for assignment to root variable 'a4' - 'immutable = local readonly' is not allowed.
+    immutable a4: C = a2;
+                        ^
+./sl: inputs/keywords001.snl(205,12): ERROR, incompatible keywords for assignment to root variable 'a1' - 'readonly = unaliased' is not allowed.
+    a1 = a2;
+           ^
+./sl: inputs/keywords001.snl(206,21): ERROR, incompatible keywords for assignment to root variable 'a3' - 'readonly = unaliased' is not allowed.
+    readonly a3 = a2;
+                    ^
+./sl: inputs/keywords001.snl(207,24): ERROR, incompatible keywords for assignment to root variable 'a4' - 'readonly = unaliased' is not allowed.
+    readonly a4: C = a2;
+                       ^
+./sl: inputs/keywords001.snl(221,12): ERROR, incompatible keywords for assignment to root variable 'a1' - 'readonly = local' is not allowed.
+    a1 = a2;
+           ^
+./sl: inputs/keywords001.snl(222,21): ERROR, incompatible keywords for assignment to root variable 'a3' - 'readonly = local' is not allowed.
+    readonly a3 = a2;
+                    ^
+./sl: inputs/keywords001.snl(223,24): ERROR, incompatible keywords for assignment to root variable 'a4' - 'readonly = local' is not allowed.
+    readonly a4: C = a2;
+                       ^
+./sl: inputs/keywords001.snl(245,12): ERROR, incompatible keywords for assignment to root variable 'a1' - 'readonly = local readonly' is not allowed.
+    a1 = a2;
+           ^
+./sl: inputs/keywords001.snl(246,21): ERROR, incompatible keywords for assignment to root variable 'a3' - 'readonly = local readonly' is not allowed.
+    readonly a3 = a2;
+                    ^
+./sl: inputs/keywords001.snl(247,24): ERROR, incompatible keywords for assignment to root variable 'a4' - 'readonly = local readonly' is not allowed.
+    readonly a4: C = a2;
+                       ^
+./sl: 66 error(s) detected
+

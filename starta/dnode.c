@@ -24,6 +24,8 @@
 #include <yy.h>
 #include <stackcell.h>
 #include <allocx.h>
+#include <cvector.h>
+#include <cvector_util.h>
 
 #ifndef USE_STACK_TRACES
 #define USE_STACK_TRACES 0
@@ -113,9 +115,38 @@ struct DNODE {
     DNODE *last; /* Last element of the linked list attached to this
                     dnode; can be used for efficient appending of new
                     nodes to the DNODE * list.*/
+
+    /* Unique dnode list of local references that potentially point
+    to this unaliased reference. Only used for unaliased references */
+    cvector_vector_type(DNODE*) dnode_aliases_to_local; 
+
+    /* Unique dnode list of unaliased references that potentially are
+    pointed to by this local reference. Only used for local references */
+    cvector_vector_type(DNODE*) dnode_aliases_to_unaliased;
 };
 
 #include <dnode_a.ci>
+
+void dnode_remove_all_aliases(DNODE *node){
+    for (size_t i = 0; i < cvector_size(node->dnode_aliases_to_unaliased); ++i) {
+        DNODE* unaliased_dnode = node->dnode_aliases_to_unaliased[i];
+        cvector_util_erase_value(unaliased_dnode->dnode_aliases_to_local, node);
+        delete_dnode(unaliased_dnode);
+    }
+    cvector_clear(node->dnode_aliases_to_unaliased);
+}
+
+void dnode_transfer_all_aliases(DNODE *source, DNODE *target)
+{
+    for (size_t i = 0; i < cvector_size(source->dnode_aliases_to_unaliased); ++i) {
+        DNODE* source_unaliased_dnode = source->dnode_aliases_to_unaliased[i];
+        cvector_util_push_back_if_unique(target->dnode_aliases_to_unaliased, source_unaliased_dnode);
+        
+        cvector_util_push_back_if_unique(source_unaliased_dnode->dnode_aliases_to_local, target);
+        cvector_util_erase_value(source_unaliased_dnode->dnode_aliases_to_local, source);
+    }
+    cvector_clear(source->dnode_aliases_to_unaliased);
+}
 
 void delete_dnode( DNODE *node )
 {
@@ -178,6 +209,8 @@ void delete_dnode( DNODE *node )
         if( --node->rcount > 0 )
 	    return;
 
+        dnode_remove_all_aliases(node);
+
         const_value_free( &node->cvalue );
         delete_fixup_list( node->code_fixups );
         freex( node->name );
@@ -192,6 +225,9 @@ void delete_dnode( DNODE *node )
         delete_vartab( node->operators );
 
 	delete_tnode( node->tnode );
+
+        cvector_free(node->dnode_aliases_to_local);
+        cvector_free(node->dnode_aliases_to_unaliased);
 #if 0
 	{
 	    FIXUP *f;
@@ -533,9 +569,10 @@ DNODE* new_dnode_constant( char *name, const_value_t *value, cexception_t *ex )
     return ret;
 }
 
-DNODE *new_dnode_return_value( TNODE *retval_type, cexception_t *ex )
+DNODE *new_dnode_return_value( TNODE *retval_type, dnode_flag_t flags, cexception_t *ex )
 {
     DNODE *node = new_dnode( ex );
+    dnode_set_flags(node, flags);
     dnode_append_type( node, retval_type );
     return node;
 }
@@ -739,6 +776,18 @@ int dnode_has_flags( DNODE *dnode, dnode_flag_t flags )
 {
     assert( dnode );
     return (dnode->flags & flags);
+}
+
+int dnode_count_total_shared_state_keyword_flags( dnode_flag_t flags )
+{
+    int total_keyword_flags = 0;
+    total_keyword_flags += (flags & DF_IS_READONLY) > 0;
+    total_keyword_flags += (flags & DF_IS_IMMUTABLE) > 0;
+    total_keyword_flags += (flags & DF_IS_UNALIASED) > 0;
+    total_keyword_flags += (flags & DF_IS_LOCAL) > 0;
+    total_keyword_flags += (flags & DF_IS_READLOCAL) > 0;
+    total_keyword_flags += (flags & DF_IS_MUTABLE) > 0;
+    return total_keyword_flags;
 }
 
 int dnode_has_initialiser( DNODE *dnode )
@@ -1247,6 +1296,16 @@ DNODE *dnode_function_args( DNODE *dnode )
     return tnode_args( dnode->tnode );
 }
 
+DNODE *dnode_retvals( DNODE* dnode )
+{
+    return tnode_retvals( dnode->tnode );
+}
+
+int dnode_retval_nr( DNODE* dnode )
+{
+    return tnode_retval_nr( dnode->tnode );
+}
+
 DNODE *dnode_insert_code_fixup( DNODE *dnode, FIXUP *fixup )
 {
     assert( dnode );
@@ -1682,4 +1741,43 @@ int dnode_list_has_generic_type( DNODE *dnode_list )
     }
 
     return 0;
+}
+
+void dnode_insert_aliases( DNODE *unaliased_dnode, DNODE *local_dnode ){
+    if(!dnode_has_flags( unaliased_dnode, DF_IS_UNALIASED )){
+        yyerrorf("unaliased_dnode is not unaliased");
+    }
+
+    if(!dnode_has_flags( local_dnode, DF_IS_LOCAL | DF_IS_READLOCAL )){
+        yyerrorf("local_dnode is not local");
+    }
+    
+    // We remove aliases on local references in 'delete_dnode()', therefore we don't want to do 'share_dnode(local_dnode)'
+    cvector_util_push_back_if_unique(unaliased_dnode->dnode_aliases_to_local, local_dnode);
+
+    int unaliased_dnode_exists = 0;
+    for (size_t i = 0; i < cvector_size(local_dnode->dnode_aliases_to_unaliased); ++i) {
+        if(local_dnode->dnode_aliases_to_unaliased[i] == unaliased_dnode){
+            unaliased_dnode_exists = 1;
+            break;
+        }
+    }
+    if(!unaliased_dnode_exists){
+        // local reference may live longer than unaliased in following scenario, so we need to share unaliased_dnode:
+        // {
+        //     local b = new A;
+        //     unaliased a = new A;
+        //     b = a;
+        // } delete_dnode(a); delete_dnode(b);
+        share_dnode(unaliased_dnode);
+        cvector_push_back(local_dnode->dnode_aliases_to_unaliased, unaliased_dnode);
+    }
+}
+
+DNODE *dnode_unaliased_first_local_alias( DNODE *unaliased_dnode ){
+    ssize_t total_potential_aliases = cvector_size(unaliased_dnode->dnode_aliases_to_local);
+    if(total_potential_aliases > 0){
+        return *cvector_front(unaliased_dnode->dnode_aliases_to_local);
+    }
+    return NULL;
 }

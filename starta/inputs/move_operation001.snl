@@ -1,0 +1,28 @@
+// test move operation leaves null for root variable
+
+use std;
+
+type C = null class {
+    string name;
+}
+
+function print_is_null(c: C)
+{
+    if(c == null){
+        . "c is null"
+    }
+    else{
+        . "c is not null"
+    }
+}
+
+var a = new C;
+var b = new C;
+
+b = null;
+print_is_null(a);
+print_is_null(b);
+
+b <- a;
+print_is_null(a);
+print_is_null(b);

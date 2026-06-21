@@ -4,9 +4,9 @@
 
 use * from std;
 
-function sprinter( s : string[] ): string[] { . s[0]; return s };
-function iprinter( i : int[] ): int[] { . i[0]; return i };
-function fprinter( x : float[] ): float[] { . x[0]; return x };
+function sprinter( mutable s : string[] ): string[] { . s[0]; return s };
+function iprinter( mutable i : int[] ): int[] { . i[0]; return i };
+function fprinter( mutable x : float[] ): float[] { . x[0]; return x };
 
 function supdater( s : string[] ): string[] { return [s[0] + " with extra part"] };
 function iupdater( i : int[] ): int[] { return [i[0] + 2] };
