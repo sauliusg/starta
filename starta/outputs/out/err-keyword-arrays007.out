@@ -1,0 +1,20 @@
+./sl: inputs/err-keyword-arrays007.snl(4,77): ERROR, incompatible types for assignment to variable 'first_shared'
+var first_shared : unaliased array of immutable array of int = [row, [3, 4]];
+                                                                            ^
+./sl: inputs/err-keyword-arrays007.snl(5,76): ERROR, incompatible types for assignment to variable 'last_shared'
+var last_shared : unaliased array of immutable array of int = [[3, 4], row];
+                                                                           ^
+./sl: inputs/err-keyword-arrays007.snl(6,97): ERROR, incompatible types for assignment to variable 'deep_shared'
+var deep_shared : unaliased array of immutable array of immutable array of int = [[[3, 4], row]];
+                                                                                                ^
+./sl: inputs/err-keyword-arrays007.snl(7,83): ERROR, incompatible types for assignment to variable 'wrong_elements'
+var wrong_elements : readonly array of readonly array of string = [[1, 2], [3, 4]];
+                                                                                  ^
+./sl: inputs/err-keyword-arrays007.snl(8,100): ERROR, incompatible types for assignment to variable 'wrong_dimensions'
+var wrong_dimensions : readonly array of readonly array of readonly array of int = [[1, 2], [3, 4]];
+                                                                                                   ^
+./sl: inputs/err-keyword-arrays007.snl(11,19): ERROR, incompatible keywords for assignment to component - 'immutable.component <- unaliased' is not allowed.
+frozen[0] = [5, 6];
+                  ^
+./sl: 6 error(s) detected
+

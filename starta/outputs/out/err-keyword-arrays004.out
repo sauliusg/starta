@@ -1,0 +1,11 @@
+./sl: inputs/err-keyword-arrays004.snl(4,42): ERROR, class field array types only allow unaliased, readonly or immutable outer keywords
+    mutable_children : mutable array of C;
+                                         ^
+./sl: inputs/err-keyword-arrays004.snl(5,38): ERROR, class field array types only allow unaliased, readonly or immutable outer keywords
+    local_children : local array of C;
+                                     ^
+./sl: inputs/err-keyword-arrays004.snl(6,60): ERROR, inner array keywords must be unaliased, readonly or immutable unless redundant
+    nested_children : unaliased array of mutable array of C;
+                                                           ^
+./sl: 3 error(s) detected
+

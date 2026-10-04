@@ -1,0 +1,8 @@
+./sl: inputs/err-keyword-arrays003.snl(3,58): ERROR, inner array keywords must be unaliased, readonly or immutable unless redundant
+var bad_mutable : unaliased array of mutable array of int;
+                                                         ^
+./sl: inputs/err-keyword-arrays003.snl(4,53): ERROR, inner array keywords must be unaliased, readonly or immutable unless redundant
+var bad_local : readonly array of local array of int;
+                                                    ^
+./sl: 2 error(s) detected
+

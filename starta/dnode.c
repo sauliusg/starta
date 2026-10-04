@@ -753,8 +753,31 @@ const_value_t *dnode_value( DNODE *dnode )
 
 DNODE *dnode_set_flags( DNODE *dnode, dnode_flag_t flags )
 {
+    dnode_flag_t qualifier = DF_NONE;
+    TNODE *type;
+
     assert( dnode );
     dnode->flags |= flags;
+    type = dnode->tnode;
+    if( type && !(dnode->flags & (DF_IS_READONLY | DF_IS_IMMUTABLE |
+                                  DF_IS_READLOCAL))) {
+        if( tnode_has_flags( type, TF_ARRAY_READONLY ))
+            qualifier = DF_IS_READONLY;
+        else if( tnode_has_flags( type, TF_ARRAY_IMMUTABLE ))
+            qualifier = DF_IS_IMMUTABLE;
+        else if( tnode_has_flags( type, TF_ARRAY_UNALIASED ))
+            qualifier = DF_IS_UNALIASED;
+        else if( tnode_has_flags( type, TF_ARRAY_MUTABLE ))
+            qualifier = DF_IS_MUTABLE;
+        else if( tnode_has_flags( type, TF_ARRAY_LOCAL ))
+            qualifier = DF_IS_LOCAL;
+        else if( tnode_has_flags( type, TF_ARRAY_READLOCAL ))
+            qualifier = DF_IS_READLOCAL;
+        if( qualifier != DF_NONE ) {
+            dnode_reset_all_keyword_flags( dnode );
+            dnode->flags |= qualifier;
+        }
+    }
     return dnode;
 }
 
@@ -763,6 +786,14 @@ DNODE *dnode_reset_flags( DNODE *dnode, dnode_flag_t flags )
     assert( dnode );
     dnode->flags &= ~flags;
     return dnode;
+}
+
+DNODE *dnode_reset_all_keyword_flags( DNODE *dnode )
+{
+    return dnode_reset_flags( dnode,
+                              DF_IS_READONLY | DF_IS_IMMUTABLE |
+                              DF_IS_UNALIASED | DF_IS_MUTABLE |
+                              DF_IS_LOCAL | DF_IS_READLOCAL );
 }
 
 DNODE *dnode_copy_flags( DNODE *dnode, dnode_flag_t flags )
@@ -1226,6 +1257,7 @@ DNODE *dnode_append_type( DNODE *dnode, TNODE *tnode )
 
     tnode_append_element_type (dnode->tnode, &true_tnode);
     dnode->tnode = dnode->tnode ? dnode->tnode : true_tnode;
+    dnode_set_flags( dnode, DF_NONE );
     return dnode;
 }
 

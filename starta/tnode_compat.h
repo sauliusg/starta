@@ -21,6 +21,10 @@ int tnode_types_are_assignment_compatible( TNODE *t1, TNODE *t2,
                                            char *msg, ssize_t msglen,
                                            cexception_t *ex );
 
+int tnode_types_are_allocation_compatible( TNODE *t1, TNODE *t2,
+                                          TYPETAB *generic_types,
+                                          cexception_t *ex );
+
 int tnode_types_are_identical( TNODE *t1, TNODE *t2,
 			       TYPETAB *generic_types,
 			       cexception_t *ex );

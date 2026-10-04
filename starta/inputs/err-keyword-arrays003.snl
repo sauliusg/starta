@@ -1,0 +1,4 @@
+use std;
+
+var bad_mutable : unaliased array of mutable array of int;
+var bad_local : readonly array of local array of int;

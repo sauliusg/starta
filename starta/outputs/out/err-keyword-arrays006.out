@@ -1,0 +1,5 @@
+./sl: inputs/err-keyword-arrays006.snl(8,19): ERROR, incompatible keywords for assignment to component - 'readonly.component <- unaliased' is not allowed.
+items[0].value = 1;
+                  ^
+./sl: 1 error(s) detected
+

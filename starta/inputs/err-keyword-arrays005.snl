@@ -1,0 +1,9 @@
+use std;
+
+type T = generic ref;
+
+null class Box {
+    T value;
+};
+
+type Invalid = Box with (T => readonly array of int);

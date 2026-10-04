@@ -315,6 +315,46 @@ static int tnode_generic_function_prototypes_match( TNODE *f1, TNODE *f2,
                                                     char *msg, int msglen,
                                                     cexception_t *ex );
 
+static type_flag_t tnode_array_element_qualifier( TNODE *tnode )
+{
+    return tnode->flags &
+        ( TF_ARRAY_ELEMENT_READONLY | TF_ARRAY_ELEMENT_IMMUTABLE |
+          TF_ARRAY_ELEMENT_UNALIASED | TF_ARRAY_ELEMENT_MUTABLE |
+          TF_ARRAY_ELEMENT_LOCAL | TF_ARRAY_ELEMENT_READLOCAL );
+}
+
+static type_flag_t tnode_array_type_qualifier( TNODE *tnode )
+{
+    return tnode->flags &
+        ( TF_ARRAY_READONLY | TF_ARRAY_IMMUTABLE | TF_ARRAY_READLOCAL );
+}
+
+static int tnode_array_element_types_are_identical(
+    TNODE *t1, TNODE *t2, int allow_unspecified,
+    TYPETAB *generic_types, cexception_t *ex )
+{
+    if( !t1 || !t2 ) {
+        return allow_unspecified ? 1 :
+            tnode_types_are_identical( t1, t2, generic_types, ex );
+    }
+
+    if( tnode_kind( t1 ) == TK_ARRAY || tnode_kind( t2 ) == TK_ARRAY ) {
+        if( tnode_kind( t1 ) != TK_ARRAY || tnode_kind( t2 ) != TK_ARRAY ) {
+            return tnode_types_are_identical( t1, t2, generic_types, ex );
+        }
+
+        return tnode_array_type_qualifier( t1 ) ==
+                tnode_array_type_qualifier( t2 ) &&
+            tnode_array_element_qualifier( t1 ) ==
+                tnode_array_element_qualifier( t2 ) &&
+            tnode_array_element_types_are_identical(
+                tnode_element_type( t1 ), tnode_element_type( t2 ),
+                    1, generic_types, ex );
+    }
+
+    return tnode_types_are_identical( t1, t2, generic_types, ex );
+}
+
 static int
 tnode_check_type_identity( TNODE *t1, TNODE *t2,
                            TYPETAB *generic_types,
@@ -410,9 +450,11 @@ tnode_check_type_identity( TNODE *t1, TNODE *t2,
 	if( t1->element_type == NULL || t2->element_type == NULL ) {
 	    return 1;
 	} else {
-	    return 
-		tnode_types_are_identical( t1->element_type, t2->element_type,
-					   generic_types, ex );
+            return tnode_array_element_qualifier( t1 ) ==
+                tnode_array_element_qualifier( t2 ) &&
+                tnode_array_element_types_are_identical(
+                    tnode_element_type( t1 ), tnode_element_type( t2 ),
+                    1, generic_types, ex );
 	}
     }
     if( t1->params.kind == TK_STRUCT && t2->params.kind == TK_STRUCT ) {
@@ -674,12 +716,41 @@ int tnode_types_are_assignment_compatible( TNODE *t1, TNODE *t2,
 	if( t1->element_type == NULL ) {
 	    return t2->params.kind == TK_ARRAY;
 	} else {
-	    return tnode_types_are_identical
-                ( t1->element_type, t2->element_type, generic_types, ex );
+        if( tnode_array_element_qualifier( t1 ) !=
+        tnode_array_element_qualifier( t2 ) ) {
+        return 0;
+        }
+        return tnode_array_element_types_are_identical(
+        tnode_element_type( t1 ), tnode_element_type( t2 ),
+        0, generic_types, ex );
 	}
     }
 
     return 0;
+}
+
+int tnode_types_are_allocation_compatible( TNODE *t1, TNODE *t2,
+                                          TYPETAB *generic_types,
+                                          cexception_t *ex )
+{
+    if( !t1 || !t2 ) {
+        return tnode_types_are_identical( t1, t2, generic_types, ex );
+    }
+
+    if( tnode_kind( t1 ) == TK_ARRAY && tnode_kind( t2 ) == TK_ARRAY ) {
+        TNODE *lhs_element = tnode_element_type( t1 );
+        TNODE *rhs_element = tnode_element_type( t2 );
+        if( !lhs_element ) {
+            return 1;
+        }
+        if( !rhs_element ) {
+            return 0;
+        }
+        return tnode_types_are_allocation_compatible(
+            lhs_element, rhs_element, generic_types, ex );
+    }
+
+    return tnode_types_are_identical( t1, t2, generic_types, ex );
 }
 
 static TNODE *tnode_placeholder_implementation( TNODE *abstract,

@@ -1,0 +1,8 @@
+./sl: inputs/err-keyword-arrays002.snl(6,33): ERROR, incompatible types for assignment to variable 'readonly_inner'
+readonly_inner = unaliased_inner;
+                                ^
+./sl: inputs/err-keyword-arrays002.snl(7,33): ERROR, incompatible types for assignment to variable 'unaliased_inner'
+unaliased_inner = readonly_inner;
+                                ^
+./sl: 2 error(s) detected
+

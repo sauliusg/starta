@@ -71,9 +71,13 @@ void delete_enode( ENODE* node )
 ENODE *enode_make_type_to_element_type( ENODE *enode )
 {
     assert( enode );
-    if( enode->value.expr_type )
+    if( enode->value.expr_type ) {
+        int was_address = tnode_kind( enode->value.expr_type ) == TK_ADDRESSOF;
         enode->value.expr_type =
             tnode_convert_to_element_type( enode->value.expr_type );
+        if( was_address )
+            enode_apply_array_type_qualifier( enode, enode->value.expr_type );
+    }
     return enode;
 }
 
@@ -364,6 +368,60 @@ void enode_append_from_dnode_keyword_flags( ENODE *enode, DNODE *dnode )
     if( dnode_has_flags( dnode, DF_IS_MUTABLE )) {
         enode_reset_all_keyword_flags(enode);
         enode_set_flags( enode, EF_IS_MUTABLE );
+    }
+    enode_apply_array_type_qualifier( enode, dnode_type( dnode ));
+}
+
+void enode_apply_array_type_qualifier( ENODE *enode, TNODE *type )
+{
+    enode_flag_t qualifier = EF_NONE;
+
+    if( !enode || !type ||
+        enode_has_flags( enode, EF_IS_READONLY | EF_IS_IMMUTABLE |
+                                EF_IS_READLOCAL ))
+        return;
+
+    if( tnode_has_flags( type, TF_ARRAY_READONLY ))
+        qualifier = EF_IS_READONLY;
+    else if( tnode_has_flags( type, TF_ARRAY_IMMUTABLE ))
+        qualifier = EF_IS_IMMUTABLE;
+    else if( tnode_has_flags( type, TF_ARRAY_UNALIASED ))
+        qualifier = EF_IS_UNALIASED;
+    else if( tnode_has_flags( type, TF_ARRAY_MUTABLE ))
+        qualifier = EF_IS_MUTABLE;
+    else if( tnode_has_flags( type, TF_ARRAY_LOCAL ))
+        qualifier = EF_IS_LOCAL;
+    else if( tnode_has_flags( type, TF_ARRAY_READLOCAL ))
+        qualifier = EF_IS_READLOCAL;
+
+    if( qualifier != EF_NONE ) {
+        enode_reset_all_keyword_flags( enode );
+        enode_set_flags( enode, qualifier );
+    }
+}
+
+void enode_apply_array_element_qualifier( ENODE *enode, TNODE *type )
+{
+    enode_flag_t qualifier = EF_NONE;
+
+    if( !enode || !type ) return;
+
+    if( tnode_has_flags( type, TF_ARRAY_ELEMENT_READONLY ))
+        qualifier = EF_IS_READONLY;
+    else if( tnode_has_flags( type, TF_ARRAY_ELEMENT_IMMUTABLE ))
+        qualifier = EF_IS_IMMUTABLE;
+    else if( tnode_has_flags( type, TF_ARRAY_ELEMENT_UNALIASED ))
+        qualifier = EF_IS_UNALIASED;
+    else if( tnode_has_flags( type, TF_ARRAY_ELEMENT_MUTABLE ))
+        qualifier = EF_IS_MUTABLE;
+    else if( tnode_has_flags( type, TF_ARRAY_ELEMENT_LOCAL ))
+        qualifier = EF_IS_LOCAL;
+    else if( tnode_has_flags( type, TF_ARRAY_ELEMENT_READLOCAL ))
+        qualifier = EF_IS_READLOCAL;
+
+    if( qualifier != EF_NONE ) {
+        enode_reset_all_keyword_flags( enode );
+        enode_set_flags( enode, qualifier );
     }
 }
 

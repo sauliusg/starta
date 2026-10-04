@@ -1,0 +1,47 @@
+use std;
+
+var uu : unaliased array of unaliased array of int = new int[2][3];
+var ui : unaliased array of immutable array of int = new int[2][3];
+var ur : unaliased array of readonly array of int = new int[2][3];
+var um : unaliased array of unaliased array of int = new int[2][3];
+var ul : unaliased array of unaliased array of int = new int[2][3];
+var iu : immutable array of unaliased array of int = new int[2][3];
+var ii : immutable array of immutable array of int = new int[2][3];
+var ir : immutable array of readonly array of int = new int[2][3];
+var im : immutable array of immutable array of int = new int[2][3];
+var il : immutable array of immutable array of int = new int[2][3];
+var ru : readonly array of unaliased array of int = new int[2][3];
+var ri : readonly array of immutable array of int = new int[2][3];
+var rr : readonly array of readonly array of int = new int[2][3];
+var rm : readonly array of readonly array of int = new int[2][3];
+var rl : readonly array of readonly array of int = new int[2][3];
+var mu : mutable array of unaliased array of int = new int[2][3];
+var mi : mutable array of immutable array of int = new int[2][3];
+var mr : mutable array of readonly array of int = new int[2][3];
+var mm : mutable array of mutable array of int = new int[2][3];
+var ml : mutable array of mutable array of int = new int[2][3];
+var lu : local array of unaliased array of int = new int[2][3];
+var li : local array of immutable array of int = new int[2][3];
+var lr : local array of readonly array of int = new int[2][3];
+var lm : local array of local array of int = new int[2][3];
+var ll : local array of local array of int = new int[2][3];
+
+. uu[1][2] + ui[1][2] + ur[1][2] + um[1][2] + ul[1][2]
+  + iu[1][2] + ii[1][2] + ir[1][2] + im[1][2] + il[1][2]
+  + ru[1][2] + ri[1][2] + rr[1][2] + rm[1][2] + rl[1][2]
+  + mu[1][2] + mi[1][2] + mr[1][2] + mm[1][2] + ml[1][2]
+  + lu[1][2] + li[1][2] + lr[1][2] + lm[1][2] + ll[1][2];
+
+ui = new int[2][3];
+ui[0] = new int[3];
+. ui[0][2];
+
+var deep : local readonly array of immutable array of readonly array of int = new int[2][3][4];
+. deep[1][2][3];
+
+var alternative : immutable array of readonly array of int = new array[2][3] of int;
+. alternative[1][2];
+
+var components : mutable array of immutable array of readonly array of int = new array[1] of immutable array of readonly array of int;
+components[0] = new int[2][3];
+. components[0][1][2];

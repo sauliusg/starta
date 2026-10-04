@@ -1,0 +1,11 @@
+Instructions and information:
+- Project uses svn only.
+- Run `make` in `starta` folder to recompile compiler.
+- Run `make tests` in `starta` folder to check if all tests pass. All tests must always pass. Before making any changes verify that all tests pass. If tests don't pass abort imediately, unless asked to fix them.
+  - Run `make failed` after `make tests` to see failed tests.
+  - Check why test failes with following command: `make outputs/diff/<failing test name>.diff -W sl`
+    - Ex.: `make outputs/diff/keywords017.diff -W sl`
+- Run `./starta -I modules t.snl` in `starta` folder to run `t.snl` file.
+- Run `./starta -I modules -c t.snl` in `starta` folder to check if `t.snl` file compiles.
+- All tests are in `starta/inputs` folder, and corresponding output of test is in `starta/outputs/out` folder.
+- Do not add tests to existing test files. Only make new tests for new behavior.

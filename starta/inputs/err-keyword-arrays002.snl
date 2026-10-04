@@ -1,0 +1,7 @@
+use std;
+
+var readonly_inner : mutable array of readonly array of int;
+var unaliased_inner : mutable array of unaliased array of int;
+
+readonly_inner = unaliased_inner;
+unaliased_inner = readonly_inner;

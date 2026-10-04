@@ -1,0 +1,11 @@
+./sl: inputs/err-keyword-arrays008.snl(4,62): ERROR, incompatible types for assignment to variable 'frozen'
+var frozen : mutable array of immutable array of int = shared;
+                                                             ^
+./sl: inputs/err-keyword-arrays008.snl(5,80): ERROR, incompatible types for assignment to variable 'wrong_elements'
+var wrong_elements : readonly array of readonly array of string = new int[2][3];
+                                                                               ^
+./sl: inputs/err-keyword-arrays008.snl(6,97): ERROR, incompatible types for assignment to variable 'wrong_dimensions'
+var wrong_dimensions : readonly array of readonly array of readonly array of int = new int[2][3];
+                                                                                                ^
+./sl: 3 error(s) detected
+

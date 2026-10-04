@@ -330,6 +330,21 @@ static int is_assignment_allowed_with_keywords( enode_flag_t lhs_flag, enode_fla
         return 1; // Unhandled or irrelevant
     }
 
+    if( enode_has_flags( rhs_expression, EF_IS_NEWLY_ALLOCATED_VALUE ) &&
+        tnode_kind( enode_type( rhs_expression )) == TK_ARRAY &&
+        (assignment_type == AT_COPY_TO_ROOT ||
+         assignment_type == AT_MOVE_TO_ROOT ||
+         !(lhs_flag & (EF_IS_READONLY | EF_IS_IMMUTABLE | EF_IS_READLOCAL)))) {
+        return 1;
+    }
+
+    if(lhs_flag & EF_IS_READLOCAL){
+        lhs_flag = EF_IS_READLOCAL;
+    }
+    if(rhs_flag & EF_IS_READLOCAL){
+        rhs_flag = EF_IS_READLOCAL;
+    }
+
     int total_keyword_flags_for_lhs = enode_count_total_shared_state_keyword_flags(lhs_flag);
     int total_keyword_flags_for_rhs = enode_count_total_shared_state_keyword_flags(rhs_flag);
 
@@ -686,6 +701,71 @@ static void compiler_check_keyword_not_used_with_value_type(dnode_flag_t keyword
     total_keyword_flags += (keyword_flags & DF_IS_READLOCAL) > 0;
     if (!tnode_is_reference(tnode) && total_keyword_flags > 0){
         yyerrorf("Shared state keywords are not allowed for value type '%s'", tnode_name(tnode));
+    }
+}
+
+static type_flag_t compiler_array_qualifier( TNODE *type )
+{
+    if( tnode_has_flags( type, TF_ARRAY_READONLY ) ) return TF_ARRAY_READONLY;
+    if( tnode_has_flags( type, TF_ARRAY_IMMUTABLE ) ) return TF_ARRAY_IMMUTABLE;
+    if( tnode_has_flags( type, TF_ARRAY_UNALIASED ) ) return TF_ARRAY_UNALIASED;
+    if( tnode_has_flags( type, TF_ARRAY_MUTABLE ) ) return TF_ARRAY_MUTABLE;
+    if( tnode_has_flags( type, TF_ARRAY_LOCAL ) ) return TF_ARRAY_LOCAL;
+    if( tnode_has_flags( type, TF_ARRAY_READLOCAL ) ) return TF_ARRAY_READLOCAL;
+    return TF_NONE;
+}
+
+static void compiler_check_array_type_qualifiers(
+    TNODE *type, int is_field, int is_generic_binding,
+    type_flag_t inherited_qualifier, int is_outer_array )
+{
+    type_flag_t qualifier;
+    type_flag_t element_qualifier_flags =
+        TF_ARRAY_ELEMENT_READONLY | TF_ARRAY_ELEMENT_IMMUTABLE |
+        TF_ARRAY_ELEMENT_UNALIASED | TF_ARRAY_ELEMENT_MUTABLE |
+        TF_ARRAY_ELEMENT_LOCAL | TF_ARRAY_ELEMENT_READLOCAL;
+
+    if( !type || tnode_kind( type ) != TK_ARRAY ) return;
+
+    qualifier = compiler_array_qualifier( type );
+    if( is_generic_binding &&
+        (qualifier || tnode_has_flags( type, element_qualifier_flags )) ) {
+        yyerror( "array keywords are not allowed in generic type bindings" );
+    }
+
+    if( is_outer_array ) {
+        if( is_field && qualifier &&
+            qualifier != TF_ARRAY_UNALIASED &&
+            qualifier != TF_ARRAY_READONLY &&
+            qualifier != TF_ARRAY_IMMUTABLE ) {
+            yyerror( "class field array types only allow unaliased, readonly or immutable outer keywords" );
+        }
+        if( !qualifier ) qualifier = TF_ARRAY_MUTABLE;
+    } else if( qualifier &&
+               qualifier != TF_ARRAY_UNALIASED &&
+               qualifier != TF_ARRAY_READONLY &&
+               qualifier != TF_ARRAY_IMMUTABLE &&
+               qualifier != inherited_qualifier ) {
+        yyerror( "inner array keywords must be unaliased, readonly or immutable unless redundant" );
+    } else if( !qualifier ) {
+        qualifier = inherited_qualifier;
+    }
+
+    compiler_check_array_type_qualifiers(
+        tnode_element_type( type ), 0, is_generic_binding,
+        qualifier, 0 );
+}
+
+static void compiler_check_array_field_outer_qualifier( TNODE *type )
+{
+    type_flag_t qualifier;
+
+    if( !type || tnode_kind( type ) != TK_ARRAY ) return;
+    qualifier = compiler_array_qualifier( type );
+    if( qualifier && qualifier != TF_ARRAY_UNALIASED &&
+        qualifier != TF_ARRAY_READONLY &&
+        qualifier != TF_ARRAY_IMMUTABLE ) {
+        yyerror( "class field array types only allow unaliased, readonly or immutable outer keywords" );
     }
 }
 
@@ -3433,6 +3513,20 @@ static void compiler_compile_ldi( COMPILER *cc, cexception_t *ex )
     }
 }
 
+static int compiler_expression_is_assignment_compatible(
+    TNODE *lhs_type, ENODE *rhs_expr, TYPETAB *generic_types,
+    char *msg, ssize_t msglen, cexception_t *ex )
+{
+    TNODE *rhs_type = enode_type( rhs_expr );
+    if( enode_has_flags( rhs_expr, EF_IS_NEWLY_ALLOCATED_VALUE ) &&
+        tnode_types_are_allocation_compatible(
+            lhs_type, rhs_type, generic_types, ex )) {
+        return 1;
+    }
+    return tnode_types_are_assignment_compatible(
+        lhs_type, rhs_type, generic_types, msg, msglen, ex );
+}
+
 static void compiler_compile_sti_for_assign_or_init( COMPILER *cc, int is_init,
                                                      cexception_t *ex )
 {
@@ -3461,8 +3555,8 @@ static void compiler_compile_sti_for_assign_or_init( COMPILER *cc, int is_init,
 	    if( element_type && expr_type ) {
 		/* if( !tnode_types_are_identical( element_type, expr_type )) {
 		 */
-		if( !tnode_types_are_assignment_compatible
-                    ( element_type, expr_type, generic_types,
+		if( !compiler_expression_is_assignment_compatible
+                                        ( element_type, expr, generic_types,
                       msg, sizeof(msg)-1, ex )) {
 		    char *dst_name = tnode_name( element_type );
 		    if( expr_type && dst_name &&
@@ -3697,7 +3791,7 @@ static void compiler_compile_variable_assignment_or_init(
         TYPETAB *generic_types = NULL;
         int has_errors = 0;
         char msg[300] = "";
-        if( !tnode_types_are_assignment_compatible( var_type, expr_type, 
+        if( !compiler_expression_is_assignment_compatible( var_type, expr,
                                                     generic_types,
                                                     msg, sizeof(msg)-1, ex )) {
             char *dst_name = var_type ? tnode_name( var_type ) : NULL;
@@ -5578,6 +5672,8 @@ static void compiler_compile_address_of_indexed_element( COMPILER *cc,
 	    yyerrorf( "not enough values on the stack for indexing operator" );
 	}
 
+        enode_apply_array_type_qualifier( array_expr, array_type );
+
 	if( compiler_lookup_operator( cc, array_type, idx_name,
                                       idx_arity, ex )) {
 	    compiler_init_operator_description( &od, cc, array_type, idx_name,
@@ -5640,6 +5736,8 @@ static void compiler_compile_address_of_indexed_element( COMPILER *cc,
 	    compiler_make_stack_top_addressof( cc, &inner );
 	    tnode_report_missing_operator( index_type, "[]", idx_arity );
 	}
+
+        enode_apply_array_element_qualifier( cc->e_stack, array_type );
     }
     cexception_catch {
 	delete_enode( index_expr );
@@ -6670,11 +6768,19 @@ static void compiler_compile_array_expression( COMPILER* cc,
 	TNODE *top_type = enode_type( top );
 	ssize_t element_size = top_type ? tnode_size( top_type ) : 0;
 	ssize_t nrefs = top_type && tnode_is_reference( top_type ) ? 1 : 0;
+	int all_elements_are_fresh = !tnode_is_reference( top_type ) ||
+            (tnode_kind( top_type ) == TK_ARRAY &&
+             enode_has_flags( top, EF_IS_NEWLY_ALLOCATED_VALUE ));
 
 	for( i = 1; i < nexpr; i++ ) {
 	    ENODE *curr = enode_list_pop( &cc->e_stack );
 	    TNODE *curr_type = curr ? enode_type( curr ) : NULL;
             if( curr ) {
+                if( tnode_is_reference( curr_type ) &&
+                    !(tnode_kind( curr_type ) == TK_ARRAY &&
+                      enode_has_flags( curr, EF_IS_NEWLY_ALLOCATED_VALUE ))) {
+                    all_elements_are_fresh = 0;
+                }
                 if( !tnode_types_are_identical( top_type, curr_type, NULL, ex )) {
                     yyerrorf( "incompatible types of array components" );
                 }
@@ -6689,6 +6795,9 @@ static void compiler_compile_array_expression( COMPILER* cc,
 	}
         TNODE *shared_top_type = share_tnode( top_type );
 	compiler_push_array_of_type( cc, &shared_top_type, ex );
+	if( all_elements_are_fresh ) {
+            enode_set_flags( cc->e_stack, EF_IS_NEWLY_ALLOCATED_VALUE );
+        }
 	delete_enode( top );
     }
 }
@@ -8490,6 +8599,8 @@ static cexception_t *px; /* parser exception */
 %type <i>       opt_retval_declaration_keyword
 %type <i>       opt_method_self_declaration_keyword
 %type <i>       opt_constructor_self_declaration_keyword
+%type <i>       method_attributes
+%type <i>       constructor_attributes
 /* %type <i>       opt_struct_field_declaration_keyword */
 %type <dnode>   module_name
 %type <dnode>   raised_exception_identifier
@@ -8503,7 +8614,6 @@ static cexception_t *px; /* parser exception */
 %type <dnode>   struct_field
 %type <tnode>   struct_field_list
 %type <dnode>   struct_operator
-%type <tnode>   struct_operator_list
 %type <dnode>   struct_var_declaration
 %type <dnode>   interface_operator
 %type <tnode>   interface_operator_list
@@ -8515,6 +8625,8 @@ static cexception_t *px; /* parser exception */
 %type <tnode>   undelimited_or_structure_description
 %type <tnode>   undelimited_type_description
 %type <tnode>   delimited_type_description
+%type <i>       array_type_qualifier
+%type <i>       array_element_type_qualifier
 %type <tnode>   type_binding
 %type <typetab> type_binding_list
 %type <anode>   type_attribute
@@ -8528,6 +8640,12 @@ static cexception_t *px; /* parser exception */
 %type <dnode>   variable_declarator
 %type <dnode>   for_variable_declaration
 %type <i>       exception_identifier_list
+
+%precedence __DEFAULT_DECLARATION
+%precedence _FINAL
+%precedence _MUTABLE _UNALIASED _IMMUTABLE _LOCAL
+%precedence _READONLY
+%precedence _ARRAY
 
 %left __ARROW
 %right __ASSIGN '='
@@ -10014,7 +10132,7 @@ variable_declaration_keyword
 
 opt_variable_declaration_keyword
   : variable_declaration_keyword
-  | /* empty */
+    | /* empty */ %prec __DEFAULT_DECLARATION
       { $$ = 0; }
 ;
 
@@ -11626,14 +11744,26 @@ compact_type_description
   ;
 
 var_type_description
-  : delimited_type_description
-  | undelimited_or_structure_description
+    : delimited_type_description
+        {
+                compiler_check_array_type_qualifiers( $1, 0, 0, TF_NONE, 1 );
+                $$ = $1;
+        }
+    | undelimited_or_structure_description
+        {
+                compiler_check_array_type_qualifiers( $1, 0, 0, TF_NONE, 1 );
+                $$ = $1;
+        }
   | _ARRAY
-    { $$ = new_tnode_array_snail( NULL, compiler->typetab, px ); }
+        {
+                $$ = new_tnode_array_snail( NULL, compiler->typetab, px );
+                compiler_check_array_type_qualifiers( $$, 0, 0, TF_NONE, 1 );
+        }
   | type_identifier dimension_list
     {
         tnode_append_element_type ($2, &$1);
         $$ = $2 ? $2 : $1;
+                compiler_check_array_type_qualifiers( $$, 0, 0, TF_NONE, 1 );
     }
   ;
 
@@ -11728,6 +11858,8 @@ type_binding
 
       $$ = NULL;
       cexception_guard( inner ) {
+          compiler_check_array_type_qualifiers(
+              $3, 0, 1, TF_NONE, 1 );
           $$ = new_tnode_type_pair( &$1, &$3, &inner );
       }
       cexception_catch {
@@ -11771,6 +11903,24 @@ type_binding_list
       $1 = NULL;
   }
   ;
+
+array_type_qualifier
+    : _READONLY { $$ = TF_ARRAY_READONLY; }
+    | _LOCAL _READONLY { $$ = TF_ARRAY_READLOCAL; }
+    | _IMMUTABLE { $$ = TF_ARRAY_IMMUTABLE; }
+    | _UNALIASED { $$ = TF_ARRAY_UNALIASED; }
+    | _MUTABLE { $$ = TF_ARRAY_MUTABLE; }
+    | _LOCAL { $$ = TF_ARRAY_LOCAL; }
+    ;
+
+array_element_type_qualifier
+    : _READONLY { $$ = TF_ARRAY_ELEMENT_READONLY; }
+    | _LOCAL _READONLY { $$ = TF_ARRAY_ELEMENT_READLOCAL; }
+    | _IMMUTABLE { $$ = TF_ARRAY_ELEMENT_IMMUTABLE; }
+    | _UNALIASED { $$ = TF_ARRAY_ELEMENT_UNALIASED; }
+    | _MUTABLE { $$ = TF_ARRAY_ELEMENT_MUTABLE; }
+    | _LOCAL { $$ = TF_ARRAY_ELEMENT_LOCAL; }
+    ;
 
 delimited_type_description
   : type_identifier
@@ -11839,6 +11989,24 @@ delimited_type_description
 
   | _ARRAY _OF delimited_type_description
     { $$ = new_tnode_array_snail( $3, compiler->typetab, px ); }
+
+    | _ARRAY _OF array_element_type_qualifier type_identifier
+        {
+                $$ = new_tnode_array_snail( $4, compiler->typetab, px );
+                tnode_set_flags( $$, $3 );
+        }
+
+    | array_type_qualifier _ARRAY _OF delimited_type_description
+        {
+                $$ = new_tnode_array_snail( $4, compiler->typetab, px );
+                tnode_set_flags( $$, $1 );
+        }
+
+    | array_type_qualifier _ARRAY _OF array_element_type_qualifier type_identifier
+        {
+                $$ = new_tnode_array_snail( $5, compiler->typetab, px );
+                tnode_set_flags( $$, $1 | $4 );
+        }
 
   | _ARRAY dimension_list _OF delimited_type_description
     {
@@ -12051,6 +12219,12 @@ undelimited_type_description
   : _ARRAY _OF undelimited_or_structure_description
     { $$ = new_tnode_array_snail( $3, compiler->typetab, px ); }
 
+    | array_type_qualifier _ARRAY _OF undelimited_or_structure_description
+        {
+                $$ = new_tnode_array_snail( $4, compiler->typetab, px );
+                tnode_set_flags( $$, $1 );
+        }
+
   | _ARRAY dimension_list _OF undelimited_or_structure_description
     {
         tnode_append_element_type ($2, &$4);
@@ -12204,16 +12378,15 @@ inheritance_and_implementation_list
 
 struct_or_class_body
   : inheritance_and_implementation_list
-    '{' struct_field_list '}'
+        '{' '}'
     {
         delete_tnode( $1 );
-        $$ = $3;
+                $$ = share_tnode( compiler->current_type );
     }
   | inheritance_and_implementation_list
-    '{' struct_field_list struct_operator_list opt_semicolon '}'
+        '{' struct_field_list opt_semicolon '}'
     {
         delete_tnode( $1 );
-        delete_tnode( $4 );
         $$ = $3;
     }
   ;
@@ -12224,6 +12397,15 @@ struct_field_list
 	 assert( compiler->current_type );
 	 $$ = share_tnode( compiler->current_type );
          tnode_insert_type_member( $$, &$1 );
+     }
+  | struct_operator
+     {
+         $$ = share_tnode( compiler->current_type );
+         tnode_insert_type_member( $$, &$1 );
+     }
+  | ';'
+     {
+         $$ = share_tnode( compiler->current_type );
      }
   | type_attribute
      {
@@ -12241,6 +12423,14 @@ struct_field_list
        delete_anode( $1 );
      }
   | struct_field_list ';' struct_field
+     {
+         $$ = tnode_insert_type_member( $1, &$3 );
+     }
+  | struct_field_list struct_operator
+     {
+         $$ = tnode_insert_type_member( $1, &$2 );
+     }
+  | struct_field_list ';' struct_operator
      {
          $$ = tnode_insert_type_member( $1, &$3 );
      }
@@ -12262,32 +12452,7 @@ struct_field_list
 
 struct_field
   : struct_var_declaration  { $$ = $1; }
-  |                         { $$ = NULL; }
   ;
-
-struct_operator_list
-  : struct_operator
-    {
-	TNODE *struct_type = compiler->current_type;
-        assert( struct_type );
-	tnode_insert_type_member( struct_type, &$1 );
-	$$ = share_tnode( struct_type );
-    }
-  | struct_operator_list struct_operator
-    {
-	TNODE *struct_type = compiler->current_type;
-        assert( struct_type );
-	tnode_insert_type_member( struct_type, &$2 );
-	$$ = $1;
-    }
-  | struct_operator_list ';' struct_operator
-    {
-	TNODE *struct_type = compiler->current_type;
-        assert( struct_type );
-	tnode_insert_type_member( struct_type, &$3 );
-	$$ = $1;
-    }
-;
 
 struct_operator
   : operator_definition
@@ -12380,10 +12545,12 @@ interface_operator
 struct_var_declaration
   : identifier_list ':' var_type_description
       {
+             compiler_check_array_field_outer_qualifier( $3 );
        $$ = dnode_list_append_type( $1, $3 );
       }
   | _VAR identifier_list ':' var_type_description
       {
+                compiler_check_array_field_outer_qualifier( $4 );
         $$ = dnode_list_append_type( $2, $4 );
       }
       // FIXME: figure out how to use 'opt_struct_field_declaration_keyword' rule without causing shift/reduce conflicts
@@ -12392,6 +12559,7 @@ struct_var_declaration
         dnode_flag_t variable_keyword_flags = DF_IS_READONLY;
         DNODE *identifier_dnode = $3;
         TNODE *type_tnode = $5;
+        compiler_check_array_field_outer_qualifier( type_tnode );
         dnode_list_set_flags( identifier_dnode, variable_keyword_flags );
         compiler_check_keyword_not_used_with_value_type(variable_keyword_flags, type_tnode);
         $$ = dnode_list_append_type( identifier_dnode, type_tnode );
@@ -12401,6 +12569,7 @@ struct_var_declaration
         dnode_flag_t variable_keyword_flags = DF_IS_IMMUTABLE;
         DNODE *identifier_dnode = $3;
         TNODE *type_tnode = $5;
+        compiler_check_array_field_outer_qualifier( type_tnode );
         dnode_list_set_flags( identifier_dnode, variable_keyword_flags );
         compiler_check_keyword_not_used_with_value_type(variable_keyword_flags, type_tnode);
         $$ = dnode_list_append_type( identifier_dnode, type_tnode );
@@ -12408,10 +12577,12 @@ struct_var_declaration
 
   | var_type_description uninitialised_var_declarator_list
       {
+                compiler_check_array_field_outer_qualifier( $1 );
         $$ = dnode_list_append_type( $2, $1 );
       }
   | _VAR var_type_description uninitialised_var_declarator_list
       {
+                compiler_check_array_field_outer_qualifier( $2 );
         $$ = dnode_list_append_type( $3, $2 );
       }
   | _VAR _READONLY var_type_description uninitialised_var_declarator_list
@@ -12419,6 +12590,7 @@ struct_var_declaration
         dnode_flag_t variable_keyword_flags = DF_IS_READONLY;
         DNODE *identifier_dnode = $4;
         TNODE *type_tnode = $3;
+        compiler_check_array_field_outer_qualifier( type_tnode );
         dnode_list_set_flags( identifier_dnode, variable_keyword_flags );
         compiler_check_keyword_not_used_with_value_type(variable_keyword_flags, type_tnode);
         $$ = dnode_list_append_type( identifier_dnode, type_tnode );
@@ -12428,6 +12600,7 @@ struct_var_declaration
         dnode_flag_t variable_keyword_flags = DF_IS_IMMUTABLE;
         DNODE *identifier_dnode = $4;
         TNODE *type_tnode = $3;
+        compiler_check_array_field_outer_qualifier( type_tnode );
         dnode_list_set_flags( identifier_dnode, variable_keyword_flags );
         compiler_check_keyword_not_used_with_value_type(variable_keyword_flags, type_tnode);
         $$ = dnode_list_append_type( identifier_dnode, type_tnode );
@@ -14639,6 +14812,9 @@ simple_expression
 	compiler_push_typed_expression( compiler, &$3, px );
       }
   | generator_new
+      {
+          enode_set_flags( compiler->e_stack, EF_IS_NEWLY_ALLOCATED_VALUE );
+      }
   | array_expression
   | struct_expression
   | unpack_expression
@@ -16641,7 +16817,7 @@ opt_retval_declaration_keyword
   | _IMMUTABLE { $$ = DF_IS_IMMUTABLE; }
   | _LOCAL { $$ = DF_IS_LOCAL; }
   | _LOCAL _READONLY { $$ = DF_IS_READLOCAL; }
-  | /* empty */ { $$ = DF_IS_MUTABLE; }
+    | /* empty */ %prec __DEFAULT_DECLARATION { $$ = DF_IS_MUTABLE; }
   ;
 
 retval_description_list
@@ -16778,8 +16954,15 @@ opt_method_interface
   { $$ = NULL; }
 ;
 
+method_attributes
+    : opt_method_self_declaration_keyword
+        { $$ = $1; }
+    | function_attributes opt_method_self_declaration_keyword
+        { $$ = $1 | $2; }
+    ;
+
 method_header
-  : opt_function_attributes opt_method_self_declaration_keyword function_code_start _METHOD
+    : method_attributes function_code_start _METHOD
     __IDENTIFIER opt_method_interface '(' argument_list ')'
     opt_retval_description_list
         {
@@ -16789,17 +16972,17 @@ method_header
           DNODE *volatile self_dnode = NULL;
           TNODE *current_class = compiler->current_type;;
           char *method_name =
-              obtain_string_from_strpool( compiler->strpool, $5 );
-          TNODE *interface_type = $6;
+              obtain_string_from_strpool( compiler->strpool, $4 );
+          TNODE *interface_type = $5;
           DNODE *implements_method = NULL;
-          DNODE *volatile parameter_list = $8;
-          DNODE *volatile return_values = $10;
+          DNODE *volatile parameter_list = $7;
+          DNODE *volatile return_values = $9;
 	  int class_has_interface = 1;
 
           assert( current_class );
     	  cexception_guard( inner ) {
               self_dnode = new_dnode_name( "self", &inner );
-              dnode_flag_t keyword_flags = $2;
+              dnode_flag_t keyword_flags = $1 & ~(DF_INLINE | DF_BYTECODE);
               dnode_set_flags( self_dnode, keyword_flags );
 
               dnode_insert_type( self_dnode, share_tnode( current_class ));
@@ -17043,8 +17226,15 @@ opt_base_class_initialisation
     { $$ = 0; }
 ;
 
+constructor_attributes
+    : opt_constructor_self_declaration_keyword
+        { $$ = $1; }
+    | function_attributes opt_constructor_self_declaration_keyword
+        { $$ = $1 | $2; }
+    ;
+
 constructor_header
-  : opt_function_attributes opt_constructor_self_declaration_keyword function_code_start _CONSTRUCTOR
+    : constructor_attributes function_code_start _CONSTRUCTOR
     opt_identifier '(' argument_list ')'
         {
 	  cexception_t inner;
@@ -17053,8 +17243,8 @@ constructor_header
           
           int function_attributes = $1;
           char *constructor_name =
-              obtain_string_from_strpool( compiler->strpool, $5 );
-          DNODE *volatile parameter_list = $7;
+              obtain_string_from_strpool( compiler->strpool, $4 );
+          DNODE *volatile parameter_list = $6;
           DNODE *volatile null_dnode = NULL;
 
     	  cexception_guard( inner ) {
@@ -17064,7 +17254,7 @@ constructor_header
 
               assert( class_tnode );
               self_dnode = new_dnode_name( "self", &inner );
-              dnode_flag_t keyword_flags = $2;
+              dnode_flag_t keyword_flags = $1 & ~(DF_INLINE | DF_BYTECODE);
               dnode_set_flags( self_dnode, keyword_flags );
 
               dnode_insert_type( self_dnode, share_tnode( class_tnode ));

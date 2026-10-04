@@ -1,0 +1,25 @@
+use std;
+
+var uu : unaliased array of unaliased array of int = [[1, 2], [3, 4]];
+var um : unaliased array of unaliased array of int = [[1, 2], [3, 4]];
+var ul : unaliased array of unaliased array of int = [[1, 2], [3, 4]];
+var iu : immutable array of unaliased array of int = [[1, 2], [3, 4]];
+var ru : readonly array of unaliased array of int = [[1, 2], [3, 4]];
+var mu : mutable array of unaliased array of int = [[1, 2], [3, 4]];
+var mm : mutable array of mutable array of int = [[1, 2], [3, 4]];
+var ml : mutable array of mutable array of int = [[1, 2], [3, 4]];
+var lu : local array of unaliased array of int = [[1, 2], [3, 4]];
+var lm : local array of local array of int = [[1, 2], [3, 4]];
+var ll : local array of local array of int = [[1, 2], [3, 4]];
+
+. uu[0][0] + uu[0][1] + uu[1][0] + uu[1][1];
+. um[0][0] + um[0][1] + um[1][0] + um[1][1];
+. ul[0][0] + ul[0][1] + ul[1][0] + ul[1][1];
+. iu[0][0] + iu[0][1] + iu[1][0] + iu[1][1];
+. ru[0][0] + ru[0][1] + ru[1][0] + ru[1][1];
+. mu[0][0] + mu[0][1] + mu[1][0] + mu[1][1];
+. mm[0][0] + mm[0][1] + mm[1][0] + mm[1][1];
+. ml[0][0] + ml[0][1] + ml[1][0] + ml[1][1];
+. lu[0][0] + lu[0][1] + lu[1][0] + lu[1][1];
+. lm[0][0] + lm[0][1] + lm[1][0] + lm[1][1];
+. ll[0][0] + ll[0][1] + ll[1][0] + ll[1][1];

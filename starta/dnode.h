@@ -150,6 +150,8 @@ DNODE *dnode_set_flags( DNODE *dnode, dnode_flag_t flags );
 
 DNODE *dnode_reset_flags( DNODE *dnode, dnode_flag_t flags );
 
+DNODE *dnode_reset_all_keyword_flags( DNODE *dnode );
+
 DNODE *dnode_copy_flags( DNODE *dnode, dnode_flag_t flags );
 
 int dnode_has_flags( DNODE *dnode, dnode_flag_t flags );
