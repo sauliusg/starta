@@ -57,8 +57,8 @@ procedure supplement_rows (
         }
     }
 
-    // var return_image : immutable array of immutable array of int <- new_image;
-    var return_image : immutable array of array of int <- new_image;
+    immutable return_image : int[][] <- new_image;
+    // var return_image : immutable array of array of int <- new_image;
     
     return return_image;
 
