@@ -1,0 +1,40 @@
+use std;
+
+function supplement_rows (
+    new_image : unaliased array of immutable array of int;
+    old_image : immutable array of immutable array of int
+) -> immutable int[][]
+{
+    for var index = 0 to length(new_image) - 1 {
+        if (new_image[index] == null) {
+            new_image[index] = old_image[index];
+        }
+    }
+    var result : immutable array of array of int <- new_image;
+    return result;
+}
+
+function replicate (immutable image : int[][]) -> immutable int[][]
+{
+    unaliased new_image = new (int[]) [length(image)];
+    unaliased new_row = image[0][];
+    new_row[0] = 9;
+    new_image[0] <- new_row;
+    return supplement_rows(<- new_image, image);
+}
+
+immutable image : int[][] = [[1, 2], [3, 4], [5, 6]];
+immutable replica = replicate(image);
+. image[0][0];
+. replica[0][0];
+. (image[0] == replica[0] ? 1 : 0);
+. (image[1] == replica[1] ? 1 : 0);
+. (image[2] == replica[2] ? 1 : 0);
+
+unaliased owned : int[][] = [[7, 8]];
+var frozen : immutable array of immutable array of int <- owned;
+. frozen[0][1];
+
+var writable : mutable array of immutable array of int = new (int[]) [1];
+writable[0] = image[1];
+. writable[0][0];

@@ -345,6 +345,15 @@ static int is_assignment_allowed_with_keywords( enode_flag_t lhs_flag, enode_fla
         rhs_flag = EF_IS_READLOCAL;
     }
 
+    if( lhs_flag & (EF_IS_READONLY | EF_IS_IMMUTABLE | EF_IS_UNALIASED |
+                    EF_IS_LOCAL | EF_IS_READLOCAL) ) {
+        lhs_flag &= ~EF_IS_MUTABLE;
+    }
+    if( rhs_flag & (EF_IS_READONLY | EF_IS_IMMUTABLE | EF_IS_UNALIASED |
+                    EF_IS_LOCAL | EF_IS_READLOCAL) ) {
+        rhs_flag &= ~EF_IS_MUTABLE;
+    }
+
     int total_keyword_flags_for_lhs = enode_count_total_shared_state_keyword_flags(lhs_flag);
     int total_keyword_flags_for_rhs = enode_count_total_shared_state_keyword_flags(rhs_flag);
 
@@ -681,6 +690,16 @@ static void check_assignment_allowed_with_keywords_to_component(
         enode_has_flags( rhs_expr, EF_IS_READLOCAL ) |
         enode_has_flags( rhs_expr, EF_IS_MUTABLE );
 
+    TNODE *address_type = enode_type( lhs_expr );
+    TNODE *component_type = address_type ? tnode_element_type( address_type ) : NULL;
+    if( component_type &&
+        !(lhs_keyword & (EF_IS_READONLY | EF_IS_IMMUTABLE | EF_IS_READLOCAL)) &&
+        tnode_has_flags( component_type, TF_ARRAY_IMMUTABLE ) ) {
+        lhs_keyword = EF_IS_IMMUTABLE;
+        assignment_type = assignment_type == AT_MOVE_TO_COMPONENT ?
+            AT_MOVE_TO_ROOT : AT_COPY_TO_ROOT;
+    }
+
     char msg[300] = "";
     if( !is_assignment_allowed_with_keywords( lhs_keyword, rhs_keyword, rhs_expr, assignment_type, msg, sizeof(msg)-1 )) {
         if( msg[0] ) {
@@ -713,6 +732,89 @@ static type_flag_t compiler_array_qualifier( TNODE *type )
     if( tnode_has_flags( type, TF_ARRAY_LOCAL ) ) return TF_ARRAY_LOCAL;
     if( tnode_has_flags( type, TF_ARRAY_READLOCAL ) ) return TF_ARRAY_READLOCAL;
     return TF_NONE;
+}
+
+static int compiler_array_assignment_is_compatible(
+    TNODE *lhs_type, TNODE *rhs_type,
+    type_flag_t lhs_qualifier, type_flag_t rhs_qualifier,
+    int is_outer, int consuming, TYPETAB *generic_types, cexception_t *ex )
+{
+    type_flag_t element_flags =
+        TF_ARRAY_ELEMENT_READONLY | TF_ARRAY_ELEMENT_IMMUTABLE |
+        TF_ARRAY_ELEMENT_UNALIASED | TF_ARRAY_ELEMENT_MUTABLE |
+        TF_ARRAY_ELEMENT_LOCAL | TF_ARRAY_ELEMENT_READLOCAL;
+
+    if( tnode_kind( lhs_type ) != TK_ARRAY ||
+        tnode_kind( rhs_type ) != TK_ARRAY ) {
+        return tnode_types_are_identical( lhs_type, rhs_type, generic_types, ex );
+    }
+
+    if( compiler_array_qualifier( lhs_type ) )
+        lhs_qualifier = compiler_array_qualifier( lhs_type );
+    if( compiler_array_qualifier( rhs_type ) )
+        rhs_qualifier = compiler_array_qualifier( rhs_type );
+
+    if( !is_outer && lhs_qualifier != rhs_qualifier &&
+        !(consuming && rhs_qualifier == TF_ARRAY_UNALIASED &&
+          lhs_qualifier == TF_ARRAY_IMMUTABLE) ) {
+        return 0;
+    }
+    if( tnode_has_flags( lhs_type, element_flags ) !=
+        tnode_has_flags( rhs_type, element_flags ) ) {
+        return 0;
+    }
+    if( !tnode_element_type( lhs_type ) ) return 1;
+    if( !tnode_element_type( rhs_type ) ) return 0;
+
+    return compiler_array_assignment_is_compatible(
+        tnode_element_type( lhs_type ), tnode_element_type( rhs_type ),
+        lhs_qualifier, rhs_qualifier, 0,
+        consuming && rhs_qualifier == TF_ARRAY_UNALIASED, generic_types, ex );
+}
+
+static int compiler_reference_assignment_is_compatible(
+    DNODE *lhs_variable, ENODE *rhs_expr, assignment_type_t assignment_type,
+    TYPETAB *generic_types, char *msg, ssize_t msglen, cexception_t *ex )
+{
+    TNODE *lhs_type = dnode_type( lhs_variable );
+    TNODE *rhs_type = enode_type( rhs_expr );
+    type_flag_t lhs_qualifier = TF_ARRAY_MUTABLE;
+    type_flag_t rhs_qualifier = TF_ARRAY_MUTABLE;
+
+    if( tnode_kind( lhs_type ) == TK_ARRAY &&
+        tnode_kind( rhs_type ) == TK_ARRAY ) {
+        if( dnode_has_flags( lhs_variable, DF_IS_IMMUTABLE ) )
+            lhs_qualifier = TF_ARRAY_IMMUTABLE;
+        else if( dnode_has_flags( lhs_variable, DF_IS_READONLY ) )
+            lhs_qualifier = TF_ARRAY_READONLY;
+        else if( dnode_has_flags( lhs_variable, DF_IS_UNALIASED ) )
+            lhs_qualifier = TF_ARRAY_UNALIASED;
+        else if( dnode_has_flags( lhs_variable, DF_IS_READLOCAL ) )
+            lhs_qualifier = TF_ARRAY_READLOCAL;
+        else if( dnode_has_flags( lhs_variable, DF_IS_LOCAL ) )
+            lhs_qualifier = TF_ARRAY_LOCAL;
+
+        if( enode_has_flags( rhs_expr, EF_IS_IMMUTABLE ) )
+            rhs_qualifier = TF_ARRAY_IMMUTABLE;
+        else if( enode_has_flags( rhs_expr, EF_IS_READONLY ) )
+            rhs_qualifier = TF_ARRAY_READONLY;
+        else if( enode_has_flags( rhs_expr, EF_IS_UNALIASED ) )
+            rhs_qualifier = TF_ARRAY_UNALIASED;
+        else if( enode_has_flags( rhs_expr, EF_IS_READLOCAL ) )
+            rhs_qualifier = TF_ARRAY_READLOCAL;
+        else if( enode_has_flags( rhs_expr, EF_IS_LOCAL ) )
+            rhs_qualifier = TF_ARRAY_LOCAL;
+
+        if( compiler_array_assignment_is_compatible(
+                lhs_type, rhs_type, lhs_qualifier, rhs_qualifier, 1,
+                assignment_type == AT_MOVE_TO_ROOT ||
+                enode_has_flags( rhs_expr, EF_RETURN_VALUE | EF_IS_NEWLY_ALLOCATED_VALUE ),
+                generic_types, ex ) ) {
+            return 1;
+        }
+    }
+    return tnode_types_are_assignment_compatible(
+        lhs_type, rhs_type, generic_types, msg, msglen, ex );
 }
 
 static void compiler_check_array_type_qualifiers(
@@ -2808,8 +2910,8 @@ static void compiler_compile_return( COMPILER *cc,
 
 	/* if( !tnode_types_are_identical( returned_type, available_type )) { */
         char msg[300] = "";
-	if( !tnode_types_are_assignment_compatible
-            ( returned_type, available_type, NULL /* generic type table */,
+	if( !compiler_reference_assignment_is_compatible
+                        ( retval, expr, assignment_type, NULL /* generic type table */,
               msg, sizeof(msg)-1, ex )) {
             char *returned_type_name = returned_type ?
                 tnode_name( returned_type ) : NULL;
@@ -3793,7 +3895,10 @@ static void compiler_compile_variable_assignment_or_init(
         char msg[300] = "";
         if( !compiler_expression_is_assignment_compatible( var_type, expr,
                                                     generic_types,
-                                                    msg, sizeof(msg)-1, ex )) {
+                                msg, sizeof(msg)-1, ex ) &&
+            !compiler_reference_assignment_is_compatible(
+            variable, expr, compiler_get_last_assignment_type(cc),
+            generic_types, msg, sizeof(msg)-1, ex ) ) {
             char *dst_name = var_type ? tnode_name( var_type ) : NULL;
             if( expr_type && dst_name &&
                 compiler_lookup_conversion( cc, var_type, expr_type )) {
@@ -6154,7 +6259,8 @@ static void compiler_convert_function_argument( COMPILER *cc,
         cexception_guard( inner ) {
             if( tnode_kind( arg_type ) != TK_PLACEHOLDER &&
                 tnode_kind( arg_type ) != TK_GENERIC &&
-                !tnode_types_are_assignment_compatible( arg_type, exp_type,
+                !compiler_reference_assignment_is_compatible( variable, expr,
+                                                        assignment_type,
                                                         generic_types,
                                                         NULL /* msg */,
                                                         0 /* msglen */,
@@ -6185,6 +6291,11 @@ static void compiler_convert_function_argument( COMPILER *cc,
                         compiler_make_stack_top_array_type( cc, &inner );
                     }
                 }
+            } else if( tnode_kind( arg_type ) == TK_ARRAY &&
+                       tnode_kind( exp_type ) == TK_ARRAY &&
+                       !tnode_types_are_assignment_compatible(
+                           arg_type, exp_type, generic_types, NULL, 0, &inner ) ) {
+                enode_replace_type( expr, arg_type );
             }
         }
         cexception_catch {
