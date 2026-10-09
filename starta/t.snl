@@ -1,36 +1,110 @@
 //--*- Java -*--
 // Starta compiler tests.
 //
-// Check the move assignemnt compiler feature.
+// Check array type shared state keywords.
 //
+
+# We have a large image (say 1000x1000 pixels) as a 2D array
+# and want to create 1000 copies of it where each copy has
+# only changed pixels in some 5-15 rows (10 on average). We
+# want to reuse as much of the old unchanged image rows as
+# possible when creating these slightly modified replicas. We
+# want to declare in the interface and to ensure that the
+# original image is never modified even if it's rows are
+# shared by multiple other images in multiple places.
 
 use std;
 
-. "Test unaliased restrictions";
-
+function load_image (name : string) -> unaliased int[][]
 {
-    unaliased m : array of array of int = new int[100][200];
+    return new int [100][200];
+}
 
-    struct S {int x; string n};
+readonly file_name = "image.pnm";
 
-    unaliased s : S = struct S {x => 22, n => "S name"};
+immutable image : int [][] = load_image (file_name);
+# assume you have such image loader; it should return
+# unaliased int[][].
 
-    {
-        local a : array [] of int = m[10];
-        // local x : S = s;
-        local n : string = s.n;
+function need_to_modify (local readonly m : int[][]; int i) -> bool;
 
-        // immutable c <- m; // ERROR?
-        immutable b <- s; // ERROR (!)
+# The 'modify' procedure promises that it will only modify the
+# 'img_row' locally and will not assign it to any external
+# variables:
+
+procedure modify (local img_row : int[]);
+
+inline bytecode function last( local readonly m : ref ) : int
+{
+    LENGTH LDC 1 SUB
+}
+
+procedure supplement_rows (
+          new_image : unaliased array of immutable array of int;
+          old_image : immutable array of immutable array of int
+    ) -> immutable int[][]
+{
+    for var i = 0 to last (new_image) {
+        if (new_image [i] == null) {
+
+            new_image [i] = old_image [i];
+
+            # This is OK, since the 'new_image [i]' is
+            # declared as immutable, and 'new_image' itself is
+            # unaliased, and 'new_image[i]' is itself
+            # immutable.
+
+        }
     }
 
-    immutable d <- m;
+    // var return_image : immutable array of immutable array of int <- new_image;
+    var return_image : immutable array of array of int <- new_image;
+    
+    return return_image;
 
-    . (m == null ? "NULL" : "array"); 
-    . (d == null ? "NULL" : "array");
+    # It is OK to return an unaliased variable – it will
+    # become immutable on the return (destructive read);
+}
 
+procedure modify (m : local array of int)
+{
+    m[0] = 0;
+}
 
-    immutable e <- s;
+function modify_some_image_rows (immutable img : int[][])
+    -> immutable int [][]
 
-    . e.n;
+# We need to specify both immutable parameter and immutable return
+# value for this function...
+
+{
+    // local unaliased new_image = new (immutable int[]) [length (img)]; // should also work
+    unaliased new_image = new (int[]) [length (img)];
+    # Create a new top-level array, the array of rows.
+
+    for (var i = 0; i < length (new_image); i++) {
+       if (need_to_modify (img, i)) {
+           // local unaliased new_row = img[i][];
+           unaliased new_row = img[i][];
+
+           # We have cloned the row and we are free to modify it as we
+           # please. The 'local' declaration is possible
+           # but probably superfluous here.
+             
+           modify (new_row);
+
+           new_image [i] <- new_row;
+       }
+    }
+
+    # We pass the unaliased 'new_image' using a destructive read,
+    # '<-new_image', to make sure that it stays unaliased when passed
+    # to the function:
+
+    return supplement_rows (<- new_image, img);
+}
+
+function need_to_modify (local readonly m : int[][]; int i) -> bool
+{
+    return i % 7 == 0;
 }
