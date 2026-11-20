@@ -261,27 +261,27 @@ static const_value_t const_value_arithm( const_value_t *x, const_value_t *y,
 }
 
 static long ladd( long x, long y ) { return x + y; }
-static double fadd( double x, double y ) { return x + y; }
+static double dadd( double x, double y ) { return x + y; }
 
 const_value_t const_value_add( const_value_t x, const_value_t y )
 {
-    return const_value_arithm( &x, &y, ladd, fadd );
+    return const_value_arithm( &x, &y, ladd, dadd );
 }
 
 static long lsub( long x, long y ) { return x - y; }
-static double fsub( double x, double y ) { return x - y; }
+static double dsub( double x, double y ) { return x - y; }
 
 const_value_t const_value_sub( const_value_t x, const_value_t y )
 {
-    return const_value_arithm( &x, &y, lsub, fsub );
+    return const_value_arithm( &x, &y, lsub, dsub );
 }
 
 static long lmul( long x, long y ) { return x * y; }
-static double fmul( double x, double y ) { return x * y; }
+static double dmul( double x, double y ) { return x * y; }
 
 const_value_t const_value_mul( const_value_t x, const_value_t y )
 {
-    return const_value_arithm( &x, &y, lmul, fmul );
+    return const_value_arithm( &x, &y, lmul, dmul );
 }
 
 static long _ldiv( long x, long y ) { return x / y; }
