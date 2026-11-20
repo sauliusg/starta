@@ -1,0 +1,8 @@
+./sl: inputs/err-keyword-arrays010.snl(13,14): ERROR, incompatible keywords for assignment to component - 'immutable.component <- unaliased' is not allowed.
+result[0] = 9;
+             ^
+./sl: inputs/err-keyword-arrays010.snl(14,15): ERROR, incompatible keywords for assignment to component - 'immutable.component <- unaliased' is not allowed.
+rows[0][0] = 9;
+              ^
+./sl: 2 error(s) detected
+

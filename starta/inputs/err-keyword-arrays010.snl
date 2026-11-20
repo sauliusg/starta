@@ -1,0 +1,14 @@
+use std;
+
+type FrozenRow = immutable array of int;
+type Rows = mutable array of FrozenRow;
+
+function first (rows : Rows) -> FrozenRow
+{
+    return rows[0];
+}
+
+var rows : Rows = new (int[]) [1];
+var result : FrozenRow = first(rows);
+result[0] = 9;
+rows[0][0] = 9;
