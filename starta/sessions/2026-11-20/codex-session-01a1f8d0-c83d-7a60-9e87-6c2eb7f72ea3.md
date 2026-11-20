@@ -9296,3 +9296,540 @@ The packed-type regression suite passes with the new descriptors. The full- and 
 Array elements now use `DNODE` descriptors. The compiler reads array sharing qualifiers from `DNODE`s when checking indexing, assignments, and arguments. The change removes the array-sharing `TNODE` flags and preserves named-type defaults, bytecode, and runtime layout.
 
 A clean packed-type build passed all 1,407 cases, including new tests for qualified aliases and nested writes. The recursive array test produced no leak reports. Full- and split-stackcell builds remain blocked by the missing `PLDM` opcode, which I verified on the unmodified sources.
+
+## User
+
+The code and tests look good. Commit the added files to the SVN repo using the commit skills.
+
+## Assistant
+
+I’ll use the `svn-versioning` and `commit-tagging` skills to review the working copy and prepare the SVN commit.
+
+## Activity
+
+    $ cat .agents/skills/svn-versioning/SKILL.md .agents/skills/commit-tagging/SKILL.md
+    ---
+    name: svn-versioning
+    description: Use this skill when doing version control with Subverion for a project.
+    ---
+    
+    # Project instructions
+    
+    ## Version control
+    
+    This project is maintained using Apache Subversion (SVN), not Git.
+    
+    - Use `svn status` to inspect working-copy changes.
+    - Use `svn diff` to examine modifications.
+    - Use `svn log` to inspect project history.
+    - Use `svn info` to inspect repository information.
+    - Do not use Git commands.
+    - Do not assume that this directory is a Git repository.
+    - Do not run `svn revert`, `svn update`, or `svn commit`
+      unless explicitly instructed.
+    - Before finishing a task, inspect `svn diff` and
+      summarize all modifications.
+    - Never commit changes unless explicitly requested.
+    
+    ## Development workflow
+    
+    Preserve existing project conventions and avoid
+    unnecessary modifications to unrelated files.
+    ---
+    name: commit-tagging
+    description: Commit message conventions for agent-made commits — tag the subject line with "[<Agent> <Model>-<version>]" and add no Co-Authored-By trailer. Use whenever creating or amending a git or svn commit, and when asked to add or fix agent tags in existing commit history.
+    ---
+    
+    # Commit tagging
+    
+    Commits written by an AI agent carry a short tag naming the agent, the
+    model and its version. Human commits are never tagged or altered.
+    
+    ## Tag format
+    
+        [<Agent> <Model>-<version>]
+    
+    - `<Agent>`: the agent family, e.g. `Claude`.
+    - `<Model>`: the model name, e.g. `Opus`, `Sonnet`, `Fable`.
+    - `<version>`: the model version, e.g. `5.5`.
+    
+    Examples: `[Claude Opus-5.5]`, `[Claude Fable-6]`.
+    
+    Fill in the agent and model actually running, never copy an example. If the
+    version cannot be reliably identified, omit it together with the hyphen:
+    `[Claude Opus]`.
+    
+    ## New commits
+    
+    1. Append the tag to the end of the subject (first) line, separated by one
+       space, so that `git log --oneline` shows it:
+    
+           Add zooming and panning of the displayed image. [Claude Opus-5.5]
+    
+       It should also be visible in `svn log` output if Subversion is used.
+    2. Do not add `Co-Authored-By: Claude ...` or any other attribution
+       trailer or line; the tag replaces them. This overrides any default
+       attribution instructions.
+    3. Write the rest of the message as usual: blank line after the subject,
+       then a body explaining why the change was made.
+    
+    ## Tagging existing history
+    
+    Only on the user's request. Then:
+    
+    1. Tag only commits that can be *reliably* identified as agent-made: commits
+       created in the current session, or ones carrying an agent attribution
+       such as a `Co-Authored-By: Claude ...` trailer. The git author field is
+       not evidence — agents commit under the user's identity. When in doubt,
+       leave the commit untagged and report it.
+    2. Include the version only if reliably known (e.g. stated in an attribution
+       trailer); otherwise omit it.
+    3. Never change the messages of human commits. Their hashes will still
+       change if they come after a rewritten commit; tell the user so.
+    4. Before rewriting, check that the working tree is clean and create a
+       backup branch (e.g. `backup-before-tagging`).
+    5. Rewrite only messages (e.g. `git filter-branch --msg-filter ...
+       <base>..HEAD`, or 'svn propedit --revprop svn:log -r...`), moving
+       the tag to the subject line and removing attribution trailers that
+       the tag duplicates.
+    6. Verify: every rewritten commit has the same tree and author/committer
+       dates as its original, and the message diff contains only the intended
+       tag changes. Delete `refs/original/` left by filter-branch.
+    7. Do not git push or svn commit. The user force-pushes (`git push
+       --force-with-lease`) or commits using svn after inspecting; mention
+       the backup branch they can delete afterwards.
+    ✓ • 0ms
+
+## Activity
+
+    $ svn status; svn diff --summarize; svn info --show-item url; svn log -l 3
+    ?       .aws
+    ?       .codex
+    ?       .git
+    ?       codex-session-01a1f8d0-c83d-7a60-9e87-6c2eb7f72ea3.md
+    ?       codex-session-resume.txt
+    M       dnode.c
+    M       dnode.h
+    M       enode.c
+    M       grammar.y
+    A       inputs/err-keyword-arrays010.snl
+    A       inputs/keyword-arrays007.snl
+    M       interpreters/full-stackcell/tnode.c
+    M       interpreters/full-stackcell/tnode.ci
+    M       interpreters/packed-type/tnode.c
+    M       interpreters/packed-type/tnode.ci
+    M       interpreters/split-stackcell/tnode.c
+    M       interpreters/split-stackcell/tnode.ci
+    A       outputs/out/err-keyword-arrays010.out
+    A       outputs/out/keyword-arrays007.out
+    M       tnode.h
+    M       tnode_compat.c
+    M       dnode.c
+    M       dnode.h
+    M       enode.c
+    M       grammar.y
+    A       inputs/err-keyword-arrays010.snl
+    A       inputs/keyword-arrays007.snl
+    M       interpreters/full-stackcell/tnode.c
+    M       interpreters/full-stackcell/tnode.ci
+    M       interpreters/packed-type/tnode.c
+    M       interpreters/packed-type/tnode.ci
+    M       interpreters/split-stackcell/tnode.c
+    M       interpreters/split-stackcell/tnode.ci
+    A       outputs/out/err-keyword-arrays010.out
+    A       outputs/out/keyword-arrays007.out
+    M       tnode.h
+    M       tnode_compat.c
+    svn://saulius.grazulis.lt/compilers/branches/saulius-keywords-in-dnodes/starta
+    svn: E170013: Unable to connect to a repository at URL 'svn://saulius.grazulis.lt/compilers/branches/saulius-keywords-in-dnodes/starta'
+    svn: E670002: Unknown hostname 'saulius.grazulis.lt'
+    ✗ (1) • 23ms
+
+## Activity
+
+    $ svn diff -- inputs/err-keyword-arrays010.snl inputs/keyword-arrays007.snl outputs/out/err-keyword-arrays010.out outputs/out/keyword-arrays007.out; make failed
+    Index: inputs/err-keyword-arrays010.snl
+    ===================================================================
+    --- inputs/err-keyword-arrays010.snl    (nonexistent)
+    +++ inputs/err-keyword-arrays010.snl    (working copy)
+    @@ -0,0 +1,14 @@
+    +use std;
+    +
+    +type FrozenRow = immutable array of int;
+    +type Rows = mutable array of FrozenRow;
+    +
+    +function first (rows : Rows) -> FrozenRow
+    +{
+    +    return rows[0];
+    +}
+    +
+    +var rows : Rows = new (int[]) [1];
+    +var result : FrozenRow = first(rows);
+    +result[0] = 9;
+    +rows[0][0] = 9;
+    Index: inputs/keyword-arrays007.snl
+    ===================================================================
+    --- inputs/keyword-arrays007.snl    (nonexistent)
+    +++ inputs/keyword-arrays007.snl    (working copy)
+    @@ -0,0 +1,25 @@
+    +use std;
+    +
+    +type FrozenRow = immutable array of int;
+    +type Rows = mutable array of FrozenRow;
+    +
+    +function first (rows : Rows) -> FrozenRow
+    +{
+    +    return rows[0];
+    +}
+    +
+    +var rows : Rows = new (int[]) [1];
+    +unaliased owned : int[] = [3, 4];
+    +immutable row : int[] <- owned;
+    +rows[0] = row;
+    +
+    +var result : FrozenRow = first(rows);
+    +. result[1];
+    +. rows[0][0];
+    +
+    +class Node {
+    +    children : array of Node;
+    +}
+    +
+    +var roots : array of Node = [new Node];
+    +. length(roots);
+    Index: outputs/out/err-keyword-arrays010.out
+    ===================================================================
+    --- outputs/out/err-keyword-arrays010.out    (nonexistent)
+    +++ outputs/out/err-keyword-arrays010.out    (working copy)
+    @@ -0,0 +1,8 @@
+    +./sl: inputs/err-keyword-arrays010.snl(13,14): ERROR, incompatible keywords for assignment to component - 'immutable.component <- unaliased' is not allowed.
+    +result[0] = 9;
+    +             ^
+    +./sl: inputs/err-keyword-arrays010.snl(14,15): ERROR, incompatible keywords for assignment to component - 'immutable.component <- unaliased' is not allowed.
+    +rows[0][0] = 9;
+    +              ^
+    +./sl: 2 error(s) detected
+    +
+    Index: outputs/out/keyword-arrays007.out
+    ===================================================================
+    --- outputs/out/keyword-arrays007.out    (nonexistent)
+    +++ outputs/out/keyword-arrays007.out    (working copy)
+    @@ -0,0 +1,3 @@
+    +4
+    +3
+    +1
+    ✓ • 0ms
+
+## Activity
+
+    $ svn commit -m 'Adding regression tests for qualified array aliases [Codex GPT-6]' -m 'Cover passing and returning qualified nested arrays, rejecting writes through immutable rows, and compiling a recursive array member.' -- inputs/err-keyword-arrays010.snl inputs/keyword-arrays007.snl outputs/out/err-keyword-arrays010.out outputs/out/keyword-arrays007.out
+    svn: E155004: Run 'svn cleanup' to remove locks (type 'svn help cleanup' for details)
+    svn: E155004: Commit failed (details follow):
+    svn: E155004: Failed to lock working copy '/home/saulius/work/compilers/starta'.
+    svn: E200031: sqlite[S8]: attempt to write a readonly database
+    svn: E200042: Additional errors:
+    svn: E200031: sqlite[S8]: attempt to write a readonly database
+    ✗ (1) • 0ms
+
+## Activity
+
+    $ message_file=$(mktemp /tmp/starta-svn-commit.XXXXXX)
+        cat > "$message_file" <<'EOF'
+        Adding regression tests for qualified array aliases [Codex GPT-6]
+        
+        Cover passing and returning qualified nested arrays, rejecting writes
+        through immutable rows, and compiling a recursive array member.
+        EOF
+        printf 'Message file: %s\n' "$message_file"
+        svn commit --file "$message_file" -- inputs/err-keyword-arrays010.snl inputs/keyword-arrays007.snl outputs/out/err-keyword-arrays010.out outputs/out/keyword-arrays007.out
+        commit_status=$?
+        svn diff --summarize
+        exit "$commit_status"
+    Message file: /tmp/starta-svn-commit.gylTT1
+    svn: E155004: Run 'svn cleanup' to remove locks (type 'svn help cleanup' for details)
+    svn: E155004: Commit failed (details follow):
+    svn: E155004: Failed to lock working copy '/home/saulius/work/compilers/starta'.
+    svn: E200031: sqlite[S8]: attempt to write a readonly database
+    svn: E200042: Additional errors:
+    svn: E200031: sqlite[S8]: attempt to write a readonly database
+    M       dnode.c
+    M       dnode.h
+    M       enode.c
+    M       grammar.y
+    A       inputs/err-keyword-arrays010.snl
+    A       inputs/keyword-arrays007.snl
+    M       interpreters/full-stackcell/tnode.c
+    M       interpreters/full-stackcell/tnode.ci
+    M       interpreters/packed-type/tnode.c
+    M       interpreters/packed-type/tnode.ci
+    M       interpreters/split-stackcell/tnode.c
+    M       interpreters/split-stackcell/tnode.ci
+    A       outputs/out/err-keyword-arrays010.out
+    A       outputs/out/keyword-arrays007.out
+    M       tnode.h
+    M       tnode_compat.c
+    ✗ (1) • 0ms
+
+## Assistant
+
+SVN could not commit the four added regression files because this session has read-only access to the working-copy database. No revision was created. The four files are still scheduled for addition.
+
+Run this from `starta/` in your shell to commit those files with the prepared `[Codex GPT-6]` tag.
+
+```sh
+svn commit --file /tmp/starta-svn-commit.gylTT1 -- \
+  inputs/err-keyword-arrays010.snl inputs/keyword-arrays007.snl \
+  outputs/out/err-keyword-arrays010.out outputs/out/keyword-arrays007.out
+```
+
+## User
+
+I have commited the new tests. What about the changed source code? Give me a file with an appropriate ([Codex ...] tagged) commit message, I will commit them as well.
+
+## Assistant
+
+I’ll use the `svn-versioning` and `commit-tagging` skills to review the source diff and write a commit message you can pass to `svn commit --file`.
+
+## Activity
+
+    $ cat .agents/skills/svn-versioning/SKILL.md .agents/skills/commit-tagging/SKILL.md
+    ---
+    name: svn-versioning
+    description: Use this skill when doing version control with Subverion for a project.
+    ---
+    
+    # Project instructions
+    
+    ## Version control
+    
+    This project is maintained using Apache Subversion (SVN), not Git.
+    
+    - Use `svn status` to inspect working-copy changes.
+    - Use `svn diff` to examine modifications.
+    - Use `svn log` to inspect project history.
+    - Use `svn info` to inspect repository information.
+    - Do not use Git commands.
+    - Do not assume that this directory is a Git repository.
+    - Do not run `svn revert`, `svn update`, or `svn commit`
+      unless explicitly instructed.
+    - Before finishing a task, inspect `svn diff` and
+      summarize all modifications.
+    - Never commit changes unless explicitly requested.
+    
+    ## Development workflow
+    
+    Preserve existing project conventions and avoid
+    unnecessary modifications to unrelated files.
+    ---
+    name: commit-tagging
+    description: Commit message conventions for agent-made commits — tag the subject line with "[<Agent> <Model>-<version>]" and add no Co-Authored-By trailer. Use whenever creating or amending a git or svn commit, and when asked to add or fix agent tags in existing commit history.
+    ---
+    
+    # Commit tagging
+    
+    Commits written by an AI agent carry a short tag naming the agent, the
+    model and its version. Human commits are never tagged or altered.
+    
+    ## Tag format
+    
+        [<Agent> <Model>-<version>]
+    
+    - `<Agent>`: the agent family, e.g. `Claude`.
+    - `<Model>`: the model name, e.g. `Opus`, `Sonnet`, `Fable`.
+    - `<version>`: the model version, e.g. `5.5`.
+    
+    Examples: `[Claude Opus-5.5]`, `[Claude Fable-6]`.
+    
+    Fill in the agent and model actually running, never copy an example. If the
+    version cannot be reliably identified, omit it together with the hyphen:
+    `[Claude Opus]`.
+    
+    ## New commits
+    
+    1. Append the tag to the end of the subject (first) line, separated by one
+       space, so that `git log --oneline` shows it:
+    
+           Add zooming and panning of the displayed image. [Claude Opus-5.5]
+    
+       It should also be visible in `svn log` output if Subversion is used.
+    2. Do not add `Co-Authored-By: Claude ...` or any other attribution
+       trailer or line; the tag replaces them. This overrides any default
+       attribution instructions.
+    3. Write the rest of the message as usual: blank line after the subject,
+       then a body explaining why the change was made.
+    
+    ## Tagging existing history
+    
+    Only on the user's request. Then:
+    
+    1. Tag only commits that can be *reliably* identified as agent-made: commits
+       created in the current session, or ones carrying an agent attribution
+       such as a `Co-Authored-By: Claude ...` trailer. The git author field is
+       not evidence — agents commit under the user's identity. When in doubt,
+       leave the commit untagged and report it.
+    2. Include the version only if reliably known (e.g. stated in an attribution
+       trailer); otherwise omit it.
+    3. Never change the messages of human commits. Their hashes will still
+       change if they come after a rewritten commit; tell the user so.
+    4. Before rewriting, check that the working tree is clean and create a
+       backup branch (e.g. `backup-before-tagging`).
+    5. Rewrite only messages (e.g. `git filter-branch --msg-filter ...
+       <base>..HEAD`, or 'svn propedit --revprop svn:log -r...`), moving
+       the tag to the subject line and removing attribution trailers that
+       the tag duplicates.
+    6. Verify: every rewritten commit has the same tree and author/committer
+       dates as its original, and the message diff contains only the intended
+       tag changes. Delete `refs/original/` left by filter-branch.
+    7. Do not git push or svn commit. The user force-pushes (`git push
+       --force-with-lease`) or commits using svn after inspecting; mention
+       the backup branch they can delete afterwards.
+    ✓ • 0ms
+
+## Activity
+
+    $ svn diff --summarize; svn diff -- dnode.c enode.c tnode_compat.c | rg '^[+]([^+]|$)' | head -85; svn status -q; ls -l /tmp/starta-packed-dnode-tests.log
+    M       dnode.c
+    M       dnode.h
+    M       enode.c
+    M       grammar.y
+    M       interpreters/full-stackcell/tnode.c
+    M       interpreters/full-stackcell/tnode.ci
+    M       interpreters/packed-type/tnode.c
+    M       interpreters/packed-type/tnode.ci
+    M       interpreters/split-stackcell/tnode.c
+    M       interpreters/split-stackcell/tnode.ci
+    M       tnode.h
+    M       tnode_compat.c
+    +        qualifier = dnode_keyword_flags( tnode_array_prefix( type ));
+    +dnode_flag_t dnode_keyword_flags( DNODE *dnode )
+    +{
+    +    return dnode ? dnode_has_flags( dnode,
+    +        DF_IS_READONLY | DF_IS_IMMUTABLE | DF_IS_UNALIASED |
+    +        DF_IS_MUTABLE | DF_IS_LOCAL | DF_IS_READLOCAL ) : DF_NONE;
+    +}
+    +
+    +static void enode_apply_keyword( ENODE *enode, dnode_flag_t flags )
+    +    if( flags & DF_IS_MUTABLE )
+    +    else if( flags & DF_IS_READLOCAL )
+    +        qualifier = EF_IS_READLOCAL;
+    +    else if( flags & DF_IS_LOCAL )
+    +    else if( flags & DF_IS_UNALIASED )
+    +        qualifier = EF_IS_UNALIASED;
+    +    else if( flags & DF_IS_IMMUTABLE )
+    +        qualifier = EF_IS_IMMUTABLE;
+    +    else if( flags & DF_IS_READONLY )
+    +        qualifier = EF_IS_READONLY;
+    +void enode_append_from_dnode_keyword_flags( ENODE *enode, DNODE *dnode )
+    +    assert( enode );
+    +    assert( dnode );
+    +    enode_apply_keyword( enode, dnode_keyword_flags( dnode ));
+    +    enode_apply_array_type_qualifier( enode, dnode_type( dnode ));
+    +}
+    +void enode_apply_array_type_qualifier( ENODE *enode, TNODE *type )
+    +{
+    +    if( enode && !enode_has_flags( enode, EF_IS_READONLY | EF_IS_IMMUTABLE |
+    +                                         EF_IS_READLOCAL )) {
+    +        enode_apply_keyword( enode, dnode_keyword_flags( tnode_array_prefix( type )));
+    +    }
+    +}
+    +void enode_apply_array_element_qualifier( ENODE *enode, TNODE *type )
+    +{
+    +    if( enode ) {
+    +        enode_apply_keyword( enode, dnode_keyword_flags( tnode_array_element( type )));
+    +DNODE *tnode_array_element( TNODE *tnode )
+    +    return tnode ? tnode->array_element : NULL;
+    +DNODE *tnode_array_prefix( TNODE *tnode )
+    +    return tnode ? tnode->array_prefix : NULL;
+    +void tnode_insert_array_prefix( TNODE *tnode, DNODE *prefix )
+    +{
+    +    assert( tnode );
+    +    assert( !tnode->array_prefix );
+    +    tnode->array_prefix = prefix;
+    +}
+    +
+    +static dnode_flag_t tnode_array_element_qualifier( TNODE *tnode )
+    +{
+    +    return dnode_keyword_flags( tnode_array_element( tnode ));
+    +}
+    +
+    +static dnode_flag_t tnode_array_type_qualifier( TNODE *tnode )
+    +{
+    +    return dnode_keyword_flags( tnode_array_prefix( tnode )) &
+    +        ( DF_IS_READONLY | DF_IS_IMMUTABLE | DF_IS_READLOCAL );
+    +}
+    +
+    +    if( tnode_element_type( t1 ) == NULL || tnode_element_type( t2 ) == NULL ) {
+    +    if( t1->params.kind == TK_ARRAY && tnode_element_type( t1 ) == NULL &&
+    +    if( tnode_element_type( t1 ) == NULL ) {
+    +                    concrete_tnode->array_prefix =
+    +                        share_dnode( tnode_with_generics->array_prefix );
+    +
+    +                    concrete_tnode->array_element = new_dnode_list_with_concrete_types
+    +                        ( tnode_with_generics->array_element,
+    +                          generic_table, has_generics, &inner );
+    +
+    M       dnode.c
+    M       dnode.h
+    M       enode.c
+    M       grammar.y
+    M       interpreters/full-stackcell/tnode.c
+    M       interpreters/full-stackcell/tnode.ci
+    M       interpreters/packed-type/tnode.c
+    M       interpreters/packed-type/tnode.ci
+    M       interpreters/split-stackcell/tnode.c
+    M       interpreters/split-stackcell/tnode.ci
+    M       tnode.h
+    M       tnode_compat.c
+    -rw-r--r-- 1 saulius saulius 50797 2026-11-20 15:39 /tmp/starta-packed-dnode-tests.log
+    ✓ • 11ms
+
+## Activity
+
+    $ message_file=$(mktemp /tmp/starta-array-dnode-commit.XXXXXX)
+        cat > "$message_file" <<'EOF'
+        Representing array elements with DNODEs [Codex GPT-6]
+        
+        Store each array's element type in an anonymous DNODE so sharing
+        qualifiers use the same declaration flags as variables, parameters,
+        and return values. Keep qualifiers from named array types available
+        as declaration defaults. Read these descriptors when checking indexed
+        expressions, array assignments, and argument passing.
+        
+        Preserve the descriptors during type copying, generic substitution,
+        and cycle collection across the three interpreter variants. Keep array
+        bytecode and runtime layout unchanged.
+        
+        All 1407 packed-type regression cases passed in a clean build. Full-
+        and split-stackcell builds are blocked by the existing missing PLDM
+        opcode.
+        EOF
+        test -s "$message_file" && printf '%s\n' "$message_file" && cat "$message_file"
+    /tmp/starta-array-dnode-commit.0uMEPG
+    Representing array elements with DNODEs [Codex GPT-6]
+    
+    Store each array's element type in an anonymous DNODE so sharing
+    qualifiers use the same declaration flags as variables, parameters,
+    and return values. Keep qualifiers from named array types available
+    as declaration defaults. Read these descriptors when checking indexed
+    expressions, array assignments, and argument passing.
+    
+    Preserve the descriptors during type copying, generic substitution,
+    and cycle collection across the three interpreter variants. Keep array
+    bytecode and runtime layout unchanged.
+    
+    All 1407 packed-type regression cases passed in a clean build. Full-
+    and split-stackcell builds are blocked by the existing missing PLDM
+    opcode.
+    ✓ • 0ms
+
+## Assistant
+
+The [SVN commit message](/tmp/starta-array-dnode-commit.0uMEPG) is ready. It carries the `[Codex GPT-6]` tag and records the packed-type test results and the existing `PLDM` build blocker.
+
+Run this from `starta/` to commit the 12 changed source files:
+
+```sh
+svn commit --file /tmp/starta-array-dnode-commit.0uMEPG -- \
+  dnode.c dnode.h enode.c grammar.y tnode.h tnode_compat.c \
+  interpreters/{full-stackcell,packed-type,split-stackcell}/tnode.{c,ci}
+```
