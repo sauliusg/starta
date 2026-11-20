@@ -161,6 +161,7 @@ int dnode_count_total_shared_state_keyword_flags( dnode_flag_t flags );
 int dnode_has_initialiser( DNODE *dnode );
 
 dnode_flag_t dnode_flags( DNODE *dnode );
+dnode_flag_t dnode_keyword_flags( DNODE *dnode );
 
 DNODE *dnode_list_set_flags( DNODE *dnode, dnode_flag_t flags );
 

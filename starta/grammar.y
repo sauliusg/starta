@@ -694,7 +694,7 @@ static void check_assignment_allowed_with_keywords_to_component(
     TNODE *component_type = address_type ? tnode_element_type( address_type ) : NULL;
     if( component_type &&
         !(lhs_keyword & (EF_IS_READONLY | EF_IS_IMMUTABLE | EF_IS_READLOCAL)) &&
-        tnode_has_flags( component_type, TF_ARRAY_IMMUTABLE ) ) {
+        dnode_keyword_flags( tnode_array_prefix( component_type )) == DF_IS_IMMUTABLE ) {
         lhs_keyword = EF_IS_IMMUTABLE;
         assignment_type = assignment_type == AT_MOVE_TO_COMPONENT ?
             AT_MOVE_TO_ROOT : AT_COPY_TO_ROOT;
@@ -723,44 +723,31 @@ static void compiler_check_keyword_not_used_with_value_type(dnode_flag_t keyword
     }
 }
 
-static type_flag_t compiler_array_qualifier( TNODE *type )
-{
-    if( tnode_has_flags( type, TF_ARRAY_READONLY ) ) return TF_ARRAY_READONLY;
-    if( tnode_has_flags( type, TF_ARRAY_IMMUTABLE ) ) return TF_ARRAY_IMMUTABLE;
-    if( tnode_has_flags( type, TF_ARRAY_UNALIASED ) ) return TF_ARRAY_UNALIASED;
-    if( tnode_has_flags( type, TF_ARRAY_MUTABLE ) ) return TF_ARRAY_MUTABLE;
-    if( tnode_has_flags( type, TF_ARRAY_LOCAL ) ) return TF_ARRAY_LOCAL;
-    if( tnode_has_flags( type, TF_ARRAY_READLOCAL ) ) return TF_ARRAY_READLOCAL;
-    return TF_NONE;
-}
-
 static int compiler_array_assignment_is_compatible(
     TNODE *lhs_type, TNODE *rhs_type,
-    type_flag_t lhs_qualifier, type_flag_t rhs_qualifier,
+    dnode_flag_t lhs_qualifier, dnode_flag_t rhs_qualifier,
     int is_outer, int consuming, TYPETAB *generic_types, cexception_t *ex )
 {
-    type_flag_t element_flags =
-        TF_ARRAY_ELEMENT_READONLY | TF_ARRAY_ELEMENT_IMMUTABLE |
-        TF_ARRAY_ELEMENT_UNALIASED | TF_ARRAY_ELEMENT_MUTABLE |
-        TF_ARRAY_ELEMENT_LOCAL | TF_ARRAY_ELEMENT_READLOCAL;
+    dnode_flag_t lhs_prefix;
+    dnode_flag_t rhs_prefix;
 
     if( tnode_kind( lhs_type ) != TK_ARRAY ||
         tnode_kind( rhs_type ) != TK_ARRAY ) {
         return tnode_types_are_identical( lhs_type, rhs_type, generic_types, ex );
     }
 
-    if( compiler_array_qualifier( lhs_type ) )
-        lhs_qualifier = compiler_array_qualifier( lhs_type );
-    if( compiler_array_qualifier( rhs_type ) )
-        rhs_qualifier = compiler_array_qualifier( rhs_type );
+    lhs_prefix = dnode_keyword_flags( tnode_array_prefix( lhs_type ));
+    rhs_prefix = dnode_keyword_flags( tnode_array_prefix( rhs_type ));
+    if( lhs_prefix ) lhs_qualifier = lhs_prefix;
+    if( rhs_prefix ) rhs_qualifier = rhs_prefix;
 
     if( !is_outer && lhs_qualifier != rhs_qualifier &&
-        !(consuming && rhs_qualifier == TF_ARRAY_UNALIASED &&
-          lhs_qualifier == TF_ARRAY_IMMUTABLE) ) {
+        !(consuming && rhs_qualifier == DF_IS_UNALIASED &&
+          lhs_qualifier == DF_IS_IMMUTABLE) ) {
         return 0;
     }
-    if( tnode_has_flags( lhs_type, element_flags ) !=
-        tnode_has_flags( rhs_type, element_flags ) ) {
+    if( dnode_keyword_flags( tnode_array_element( lhs_type )) !=
+        dnode_keyword_flags( tnode_array_element( rhs_type )) ) {
         return 0;
     }
     if( !tnode_element_type( lhs_type ) ) return 1;
@@ -769,7 +756,7 @@ static int compiler_array_assignment_is_compatible(
     return compiler_array_assignment_is_compatible(
         tnode_element_type( lhs_type ), tnode_element_type( rhs_type ),
         lhs_qualifier, rhs_qualifier, 0,
-        consuming && rhs_qualifier == TF_ARRAY_UNALIASED, generic_types, ex );
+        consuming && rhs_qualifier == DF_IS_UNALIASED, generic_types, ex );
 }
 
 static int compiler_reference_assignment_is_compatible(
@@ -778,32 +765,32 @@ static int compiler_reference_assignment_is_compatible(
 {
     TNODE *lhs_type = dnode_type( lhs_variable );
     TNODE *rhs_type = enode_type( rhs_expr );
-    type_flag_t lhs_qualifier = TF_ARRAY_MUTABLE;
-    type_flag_t rhs_qualifier = TF_ARRAY_MUTABLE;
+    dnode_flag_t lhs_qualifier = DF_IS_MUTABLE;
+    dnode_flag_t rhs_qualifier = DF_IS_MUTABLE;
 
     if( tnode_kind( lhs_type ) == TK_ARRAY &&
         tnode_kind( rhs_type ) == TK_ARRAY ) {
         if( dnode_has_flags( lhs_variable, DF_IS_IMMUTABLE ) )
-            lhs_qualifier = TF_ARRAY_IMMUTABLE;
+            lhs_qualifier = DF_IS_IMMUTABLE;
         else if( dnode_has_flags( lhs_variable, DF_IS_READONLY ) )
-            lhs_qualifier = TF_ARRAY_READONLY;
+            lhs_qualifier = DF_IS_READONLY;
         else if( dnode_has_flags( lhs_variable, DF_IS_UNALIASED ) )
-            lhs_qualifier = TF_ARRAY_UNALIASED;
+            lhs_qualifier = DF_IS_UNALIASED;
         else if( dnode_has_flags( lhs_variable, DF_IS_READLOCAL ) )
-            lhs_qualifier = TF_ARRAY_READLOCAL;
+            lhs_qualifier = DF_IS_READLOCAL;
         else if( dnode_has_flags( lhs_variable, DF_IS_LOCAL ) )
-            lhs_qualifier = TF_ARRAY_LOCAL;
+            lhs_qualifier = DF_IS_LOCAL;
 
         if( enode_has_flags( rhs_expr, EF_IS_IMMUTABLE ) )
-            rhs_qualifier = TF_ARRAY_IMMUTABLE;
+            rhs_qualifier = DF_IS_IMMUTABLE;
         else if( enode_has_flags( rhs_expr, EF_IS_READONLY ) )
-            rhs_qualifier = TF_ARRAY_READONLY;
+            rhs_qualifier = DF_IS_READONLY;
         else if( enode_has_flags( rhs_expr, EF_IS_UNALIASED ) )
-            rhs_qualifier = TF_ARRAY_UNALIASED;
+            rhs_qualifier = DF_IS_UNALIASED;
         else if( enode_has_flags( rhs_expr, EF_IS_READLOCAL ) )
-            rhs_qualifier = TF_ARRAY_READLOCAL;
+            rhs_qualifier = DF_IS_READLOCAL;
         else if( enode_has_flags( rhs_expr, EF_IS_LOCAL ) )
-            rhs_qualifier = TF_ARRAY_LOCAL;
+            rhs_qualifier = DF_IS_LOCAL;
 
         if( compiler_array_assignment_is_compatible(
                 lhs_type, rhs_type, lhs_qualifier, rhs_qualifier, 1,
@@ -819,34 +806,30 @@ static int compiler_reference_assignment_is_compatible(
 
 static void compiler_check_array_type_qualifiers(
     TNODE *type, int is_field, int is_generic_binding,
-    type_flag_t inherited_qualifier, int is_outer_array )
+    dnode_flag_t inherited_qualifier, int is_outer_array )
 {
-    type_flag_t qualifier;
-    type_flag_t element_qualifier_flags =
-        TF_ARRAY_ELEMENT_READONLY | TF_ARRAY_ELEMENT_IMMUTABLE |
-        TF_ARRAY_ELEMENT_UNALIASED | TF_ARRAY_ELEMENT_MUTABLE |
-        TF_ARRAY_ELEMENT_LOCAL | TF_ARRAY_ELEMENT_READLOCAL;
+    dnode_flag_t qualifier;
 
     if( !type || tnode_kind( type ) != TK_ARRAY ) return;
 
-    qualifier = compiler_array_qualifier( type );
+    qualifier = dnode_keyword_flags( tnode_array_prefix( type ));
     if( is_generic_binding &&
-        (qualifier || tnode_has_flags( type, element_qualifier_flags )) ) {
+        (qualifier || dnode_keyword_flags( tnode_array_element( type ))) ) {
         yyerror( "array keywords are not allowed in generic type bindings" );
     }
 
     if( is_outer_array ) {
         if( is_field && qualifier &&
-            qualifier != TF_ARRAY_UNALIASED &&
-            qualifier != TF_ARRAY_READONLY &&
-            qualifier != TF_ARRAY_IMMUTABLE ) {
+            qualifier != DF_IS_UNALIASED &&
+            qualifier != DF_IS_READONLY &&
+            qualifier != DF_IS_IMMUTABLE ) {
             yyerror( "class field array types only allow unaliased, readonly or immutable outer keywords" );
         }
-        if( !qualifier ) qualifier = TF_ARRAY_MUTABLE;
+        if( !qualifier ) qualifier = DF_IS_MUTABLE;
     } else if( qualifier &&
-               qualifier != TF_ARRAY_UNALIASED &&
-               qualifier != TF_ARRAY_READONLY &&
-               qualifier != TF_ARRAY_IMMUTABLE &&
+               qualifier != DF_IS_UNALIASED &&
+               qualifier != DF_IS_READONLY &&
+               qualifier != DF_IS_IMMUTABLE &&
                qualifier != inherited_qualifier ) {
         yyerror( "inner array keywords must be unaliased, readonly or immutable unless redundant" );
     } else if( !qualifier ) {
@@ -860,13 +843,13 @@ static void compiler_check_array_type_qualifiers(
 
 static void compiler_check_array_field_outer_qualifier( TNODE *type )
 {
-    type_flag_t qualifier;
+    dnode_flag_t qualifier;
 
     if( !type || tnode_kind( type ) != TK_ARRAY ) return;
-    qualifier = compiler_array_qualifier( type );
-    if( qualifier && qualifier != TF_ARRAY_UNALIASED &&
-        qualifier != TF_ARRAY_READONLY &&
-        qualifier != TF_ARRAY_IMMUTABLE ) {
+    qualifier = dnode_keyword_flags( tnode_array_prefix( type ));
+    if( qualifier && qualifier != DF_IS_UNALIASED &&
+        qualifier != DF_IS_READONLY &&
+        qualifier != DF_IS_IMMUTABLE ) {
         yyerror( "class field array types only allow unaliased, readonly or immutable outer keywords" );
     }
 }
@@ -2148,7 +2131,42 @@ static TNODE *new_tnode_array_snail( TNODE *element_type,
 				     cexception_t *ex )
 {
     TNODE *base_type = share_tnode( typetab_lookup( typetab, "array" ));
-    return new_tnode_array( element_type, base_type, ex );
+    TNODE *array;
+    cexception_t inner;
+
+    cexception_guard( inner ) {
+        array = new_tnode_array( element_type, base_type, &inner );
+    }
+    cexception_catch {
+        delete_tnode( base_type );
+        cexception_reraise( inner, ex );
+    }
+    return array;
+}
+
+static TNODE *new_tnode_qualified_array( TNODE *element_type,
+                                        TYPETAB *typetab,
+                                        dnode_flag_t array_flags,
+                                        dnode_flag_t element_flags,
+                                        cexception_t *ex )
+{
+    DNODE *prefix = array_flags ? new_dnode( ex ) : NULL;
+    TNODE *array;
+    cexception_t inner;
+
+    cexception_guard( inner ) {
+        array = new_tnode_array_snail( element_type, typetab, &inner );
+    }
+    cexception_catch {
+        delete_dnode( prefix );
+        cexception_reraise( inner, ex );
+    }
+    if( prefix ) {
+        dnode_set_flags( prefix, array_flags );
+        tnode_insert_array_prefix( array, prefix );
+    }
+    dnode_copy_flags( tnode_array_element( array ), element_flags );
+    return array;
 }
 
 static TNODE *new_tnode_blob_snail( TYPETAB *typetab, cexception_t *ex )
@@ -11857,24 +11875,24 @@ compact_type_description
 var_type_description
     : delimited_type_description
         {
-                compiler_check_array_type_qualifiers( $1, 0, 0, TF_NONE, 1 );
+                compiler_check_array_type_qualifiers( $1, 0, 0, DF_NONE, 1 );
                 $$ = $1;
         }
     | undelimited_or_structure_description
         {
-                compiler_check_array_type_qualifiers( $1, 0, 0, TF_NONE, 1 );
+                compiler_check_array_type_qualifiers( $1, 0, 0, DF_NONE, 1 );
                 $$ = $1;
         }
   | _ARRAY
         {
                 $$ = new_tnode_array_snail( NULL, compiler->typetab, px );
-                compiler_check_array_type_qualifiers( $$, 0, 0, TF_NONE, 1 );
+                compiler_check_array_type_qualifiers( $$, 0, 0, DF_NONE, 1 );
         }
   | type_identifier dimension_list
     {
         tnode_append_element_type ($2, &$1);
         $$ = $2 ? $2 : $1;
-                compiler_check_array_type_qualifiers( $$, 0, 0, TF_NONE, 1 );
+                compiler_check_array_type_qualifiers( $$, 0, 0, DF_NONE, 1 );
     }
   ;
 
@@ -11970,7 +11988,7 @@ type_binding
       $$ = NULL;
       cexception_guard( inner ) {
           compiler_check_array_type_qualifiers(
-              $3, 0, 1, TF_NONE, 1 );
+              $3, 0, 1, DF_NONE, 1 );
           $$ = new_tnode_type_pair( &$1, &$3, &inner );
       }
       cexception_catch {
@@ -12016,21 +12034,21 @@ type_binding_list
   ;
 
 array_type_qualifier
-    : _READONLY { $$ = TF_ARRAY_READONLY; }
-    | _LOCAL _READONLY { $$ = TF_ARRAY_READLOCAL; }
-    | _IMMUTABLE { $$ = TF_ARRAY_IMMUTABLE; }
-    | _UNALIASED { $$ = TF_ARRAY_UNALIASED; }
-    | _MUTABLE { $$ = TF_ARRAY_MUTABLE; }
-    | _LOCAL { $$ = TF_ARRAY_LOCAL; }
+    : _READONLY { $$ = DF_IS_READONLY; }
+    | _LOCAL _READONLY { $$ = DF_IS_READLOCAL; }
+    | _IMMUTABLE { $$ = DF_IS_IMMUTABLE; }
+    | _UNALIASED { $$ = DF_IS_UNALIASED; }
+    | _MUTABLE { $$ = DF_IS_MUTABLE; }
+    | _LOCAL { $$ = DF_IS_LOCAL; }
     ;
 
 array_element_type_qualifier
-    : _READONLY { $$ = TF_ARRAY_ELEMENT_READONLY; }
-    | _LOCAL _READONLY { $$ = TF_ARRAY_ELEMENT_READLOCAL; }
-    | _IMMUTABLE { $$ = TF_ARRAY_ELEMENT_IMMUTABLE; }
-    | _UNALIASED { $$ = TF_ARRAY_ELEMENT_UNALIASED; }
-    | _MUTABLE { $$ = TF_ARRAY_ELEMENT_MUTABLE; }
-    | _LOCAL { $$ = TF_ARRAY_ELEMENT_LOCAL; }
+    : _READONLY { $$ = DF_IS_READONLY; }
+    | _LOCAL _READONLY { $$ = DF_IS_READLOCAL; }
+    | _IMMUTABLE { $$ = DF_IS_IMMUTABLE; }
+    | _UNALIASED { $$ = DF_IS_UNALIASED; }
+    | _MUTABLE { $$ = DF_IS_MUTABLE; }
+    | _LOCAL { $$ = DF_IS_LOCAL; }
     ;
 
 delimited_type_description
@@ -12101,23 +12119,20 @@ delimited_type_description
   | _ARRAY _OF delimited_type_description
     { $$ = new_tnode_array_snail( $3, compiler->typetab, px ); }
 
-    | _ARRAY _OF array_element_type_qualifier type_identifier
-        {
-                $$ = new_tnode_array_snail( $4, compiler->typetab, px );
-                tnode_set_flags( $$, $3 );
-        }
+  | _ARRAY _OF array_element_type_qualifier type_identifier
+    {
+        $$ = new_tnode_qualified_array( $4, compiler->typetab, DF_NONE, $3, px );
+    }
 
-    | array_type_qualifier _ARRAY _OF delimited_type_description
-        {
-                $$ = new_tnode_array_snail( $4, compiler->typetab, px );
-                tnode_set_flags( $$, $1 );
-        }
+  | array_type_qualifier _ARRAY _OF delimited_type_description
+    {
+        $$ = new_tnode_qualified_array( $4, compiler->typetab, $1, DF_NONE, px );
+    }
 
-    | array_type_qualifier _ARRAY _OF array_element_type_qualifier type_identifier
-        {
-                $$ = new_tnode_array_snail( $5, compiler->typetab, px );
-                tnode_set_flags( $$, $1 | $4 );
-        }
+  | array_type_qualifier _ARRAY _OF array_element_type_qualifier type_identifier
+    {
+        $$ = new_tnode_qualified_array( $5, compiler->typetab, $1, $4, px );
+    }
 
   | _ARRAY dimension_list _OF delimited_type_description
     {
@@ -12330,11 +12345,10 @@ undelimited_type_description
   : _ARRAY _OF undelimited_or_structure_description
     { $$ = new_tnode_array_snail( $3, compiler->typetab, px ); }
 
-    | array_type_qualifier _ARRAY _OF undelimited_or_structure_description
-        {
-                $$ = new_tnode_array_snail( $4, compiler->typetab, px );
-                tnode_set_flags( $$, $1 );
-        }
+  | array_type_qualifier _ARRAY _OF undelimited_or_structure_description
+    {
+        $$ = new_tnode_qualified_array( $4, compiler->typetab, $1, DF_NONE, px );
+    }
 
   | _ARRAY dimension_list _OF undelimited_or_structure_description
     {

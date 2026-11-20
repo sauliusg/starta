@@ -340,88 +340,50 @@ ENODE *new_enode_guarding_arg( cexception_t *ex )
     return enode;
 }
 
+static void enode_apply_keyword( ENODE *enode, dnode_flag_t flags )
+{
+    enode_flag_t qualifier = EF_NONE;
+
+    if( flags & DF_IS_MUTABLE )
+        qualifier = EF_IS_MUTABLE;
+    else if( flags & DF_IS_READLOCAL )
+        qualifier = EF_IS_READLOCAL;
+    else if( flags & DF_IS_LOCAL )
+        qualifier = EF_IS_LOCAL;
+    else if( flags & DF_IS_UNALIASED )
+        qualifier = EF_IS_UNALIASED;
+    else if( flags & DF_IS_IMMUTABLE )
+        qualifier = EF_IS_IMMUTABLE;
+    else if( flags & DF_IS_READONLY )
+        qualifier = EF_IS_READONLY;
+
+    if( qualifier != EF_NONE ) {
+        enode_reset_all_keyword_flags( enode );
+        enode_set_flags( enode, qualifier );
+    }
+}
+
 void enode_append_from_dnode_keyword_flags( ENODE *enode, DNODE *dnode )
 {
     assert( enode );
     assert( dnode );
-    
-    if( dnode_has_flags( dnode, DF_IS_READONLY )) {
-        enode_reset_all_keyword_flags(enode);
-        enode_set_flags( enode, EF_IS_READONLY );
-    }
-    if( dnode_has_flags( dnode, DF_IS_IMMUTABLE )) {
-        enode_reset_all_keyword_flags(enode);
-        enode_set_flags( enode, EF_IS_IMMUTABLE );
-    }
-    if( dnode_has_flags( dnode, DF_IS_UNALIASED )) {
-        enode_reset_all_keyword_flags(enode);
-        enode_set_flags( enode, EF_IS_UNALIASED );
-    }
-    if( dnode_has_flags( dnode, DF_IS_LOCAL )) {
-        enode_reset_all_keyword_flags(enode);
-        enode_set_flags( enode, EF_IS_LOCAL );
-    }
-    if( dnode_has_flags( dnode, DF_IS_READLOCAL )) {
-        enode_reset_all_keyword_flags(enode);
-        enode_set_flags( enode, EF_IS_READLOCAL );
-    }
-    if( dnode_has_flags( dnode, DF_IS_MUTABLE )) {
-        enode_reset_all_keyword_flags(enode);
-        enode_set_flags( enode, EF_IS_MUTABLE );
-    }
+
+    enode_apply_keyword( enode, dnode_keyword_flags( dnode ));
     enode_apply_array_type_qualifier( enode, dnode_type( dnode ));
 }
 
 void enode_apply_array_type_qualifier( ENODE *enode, TNODE *type )
 {
-    enode_flag_t qualifier = EF_NONE;
-
-    if( !enode || !type ||
-        enode_has_flags( enode, EF_IS_READONLY | EF_IS_IMMUTABLE |
-                                EF_IS_READLOCAL ))
-        return;
-
-    if( tnode_has_flags( type, TF_ARRAY_READONLY ))
-        qualifier = EF_IS_READONLY;
-    else if( tnode_has_flags( type, TF_ARRAY_IMMUTABLE ))
-        qualifier = EF_IS_IMMUTABLE;
-    else if( tnode_has_flags( type, TF_ARRAY_UNALIASED ))
-        qualifier = EF_IS_UNALIASED;
-    else if( tnode_has_flags( type, TF_ARRAY_MUTABLE ))
-        qualifier = EF_IS_MUTABLE;
-    else if( tnode_has_flags( type, TF_ARRAY_LOCAL ))
-        qualifier = EF_IS_LOCAL;
-    else if( tnode_has_flags( type, TF_ARRAY_READLOCAL ))
-        qualifier = EF_IS_READLOCAL;
-
-    if( qualifier != EF_NONE ) {
-        enode_reset_all_keyword_flags( enode );
-        enode_set_flags( enode, qualifier );
+    if( enode && !enode_has_flags( enode, EF_IS_READONLY | EF_IS_IMMUTABLE |
+                                         EF_IS_READLOCAL )) {
+        enode_apply_keyword( enode, dnode_keyword_flags( tnode_array_prefix( type )));
     }
 }
 
 void enode_apply_array_element_qualifier( ENODE *enode, TNODE *type )
 {
-    enode_flag_t qualifier = EF_NONE;
-
-    if( !enode || !type ) return;
-
-    if( tnode_has_flags( type, TF_ARRAY_ELEMENT_READONLY ))
-        qualifier = EF_IS_READONLY;
-    else if( tnode_has_flags( type, TF_ARRAY_ELEMENT_IMMUTABLE ))
-        qualifier = EF_IS_IMMUTABLE;
-    else if( tnode_has_flags( type, TF_ARRAY_ELEMENT_UNALIASED ))
-        qualifier = EF_IS_UNALIASED;
-    else if( tnode_has_flags( type, TF_ARRAY_ELEMENT_MUTABLE ))
-        qualifier = EF_IS_MUTABLE;
-    else if( tnode_has_flags( type, TF_ARRAY_ELEMENT_LOCAL ))
-        qualifier = EF_IS_LOCAL;
-    else if( tnode_has_flags( type, TF_ARRAY_ELEMENT_READLOCAL ))
-        qualifier = EF_IS_READLOCAL;
-
-    if( qualifier != EF_NONE ) {
-        enode_reset_all_keyword_flags( enode );
-        enode_set_flags( enode, qualifier );
+    if( enode ) {
+        enode_apply_keyword( enode, dnode_keyword_flags( tnode_array_element( type )));
     }
 }
 
