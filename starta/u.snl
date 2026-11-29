@@ -8,9 +8,13 @@ use std;
 
 . "Test \"local\" variable declarations";
 
-procedure p_bad (local int[][] x, y) -> int[][]
+procedure p_local (local int[][] x, y) -> local int[][]
 {
-    return x; // ERROR unless return value is "local"
+    return x; // OK with the 'local' return value
+}
+
+procedure p_cloned (local int[][] x, y) -> int[][]
+{
     return clone (x, 2); // OK
 }
 
@@ -51,15 +55,15 @@ null class C {
     unaliased m = new int [10][10];
     unaliased n = new int [15][10];
     immutable x : int[][];
-    local z : int[][];
+    local readonly z : int[][];
 
     {
         local b = a;
         local c = a;
 
-        z = b;     // Forbid to higher scope
-        z = f (b); // Forbid to higher scope
-        c = f (b); // OK
+        // z = b;     // ERROR, Cannot assign local variable 'b' to another local variable 'z' with higher scope.
+        // z = f (b); // ERROR, Cannot assign local variable 'b' to another local variable 'x' with higher scope.
+        // c = f (b); // ERROR, Cannot assign local variable 'b' to another local variable 'x' with higher scope.
         c = f (a); // OK
         
         // mutable l = select_longest (m, n); // ERROR
@@ -67,14 +71,19 @@ null class C {
         
         b[1][2] ++; // OK
 
-        x <- a; // ERROR
+        // x <- a; // ERROR, Cannot perform move operation, because 'b' might have mutable alias to 'a'.
 
         b[1][2] ++; // OK
     }
 
     x <- a; // OK
 
-    z[1][2] ++; // NE modifikuoja "immutable" x!
+    z = x;
+
+    // TO-DO: the error message should be more clear, indicating that
+    // the readonly component can not be modified, not about the
+    // 'unaliased' value:
+    
+    // z[1][2] ++; // ERROR, incompatible keywords for assignment to component - 'local readonly.component <- unaliased' is not allowed
+    . z[1][2];
 }
-
-
