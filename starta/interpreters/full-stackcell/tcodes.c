@@ -3751,18 +3751,9 @@ int PLDM( INSTRUCTION_FN_ARGS )
 
     TRACE_FUNCTION();
 
-    // PLD
     istate.ep --;
     STACKCELL_MOVE_PTR( istate.ep[0], istate.fp[offset] );
-
-    // PLDZ
-    istate.ep --;
-    STACKCELL_SET_ADDR( istate.ep[0], NULL );
-
-    // PST
-    STACKCELL_MOVE_PTR( istate.fp[offset], istate.ep[0] );
-    STACKCELL_ZERO_PTR( istate.ep[0] );
-    istate.ep ++;
+    STACKCELL_ZERO_PTR( istate.fp[offset] );
 
     return 2;
 }
