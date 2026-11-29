@@ -40,8 +40,8 @@ inline bytecode function last( local readonly m : ref ) : int
 }
 
 procedure supplement_rows (
-          unaliased new_image : array of immutable array of int;
-          immutable old_image : array of immutable array of int
+          unaliased new_image : array of immutable (int[]);
+          immutable old_image : array of immutable (int[])
     ) -> immutable int[][]
 {
     for var i = 0 to last (new_image) {
