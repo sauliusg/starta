@@ -1,4 +1,4 @@
-./sl: inputs/err-fnargs006.snl(12,34): ERROR, incompatible keywords for assignment to component - 'readonly.component <- unaliased' is not allowed.
+./sl: inputs/err-fnargs006.snl(12,34): ERROR, cannot modify readonly value
     if last(m) > 0 then m[0] = 1 endif
                                  ^
 ./sl: inputs/err-fnargs006.snl(26,22): ERROR, incompatible types for assignment to variable 'm'

@@ -7,7 +7,7 @@
 ./sl: inputs/keywords025.snl(88,17): ERROR, incompatible keywords for assignment to component - 'immutable.component <- unaliased' is not allowed.
     c.b <- new B; // OK (FIXME: Currently error)
                 ^
-./sl: inputs/keywords025.snl(89,14): ERROR, incompatible keywords for assignment to component - 'immutable.component <- unaliased' is not allowed.
+./sl: inputs/keywords025.snl(89,14): ERROR, cannot modify immutable value
     c.b.x = 5; // ERROR
              ^
 ./sl: inputs/keywords025.snl(90,21): ERROR, incompatible keywords for assignment to component - 'immutable.component <- unaliased' is not allowed.

@@ -1,4 +1,4 @@
-./sl: inputs/err-readonly002.snl(14,9): ERROR, incompatible keywords for assignment to component - 'readonly.component <- unaliased' is not allowed.
+./sl: inputs/err-readonly002.snl(14,9): ERROR, cannot modify readonly value
 m[0] = 5; // ERROR: component of readonly variable may not be modified
         ^
 ./sl: 1 error(s) detected

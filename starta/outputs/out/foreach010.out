@@ -1,7 +1,7 @@
-./sl: inputs/foreach010.snl(13,24): ERROR, incompatible keywords for assignment to component - 'readonly.component <- unaliased' is not allowed.
+./sl: inputs/foreach010.snl(13,24): ERROR, cannot modify readonly value
 foreach s.counter in a do
                        ^
-./sl: inputs/foreach010.snl(21,19): ERROR, incompatible keywords for assignment to component - 'readonly.component <- unaliased' is not allowed.
+./sl: inputs/foreach010.snl(21,19): ERROR, cannot modify readonly value
 foreach m[0] in a do
                   ^
 ./sl: 2 error(s) detected

@@ -670,6 +670,7 @@ static void check_assignment_allowed_with_keywords_to_root(
 static void check_assignment_allowed_with_keywords_to_component(
     ENODE *rhs_expr,
     ENODE *lhs_expr,
+    TNODE *component_type,
     assignment_type_t assignment_type)
 {
     check_assignment_allowed_due_to_potential_mutable_alias(rhs_expr, assignment_type);
@@ -697,6 +698,19 @@ static void check_assignment_allowed_with_keywords_to_component(
 
     char msg[300] = "";
     if( !is_assignment_allowed_with_keywords( lhs_keyword, rhs_keyword, rhs_expr, assignment_type, msg, sizeof(msg)-1 )) {
+        const char *qualifier = NULL;
+        if( component_type && !tnode_is_reference( component_type )) {
+            if( lhs_keyword & EF_IS_READLOCAL )
+                qualifier = "local readonly";
+            else if( lhs_keyword & EF_IS_IMMUTABLE )
+                qualifier = "immutable";
+            else if( lhs_keyword & EF_IS_READONLY )
+                qualifier = "readonly";
+        }
+        if( qualifier ) {
+            yyerrorf( "cannot modify %s value", qualifier );
+            return;
+        }
         if( msg[0] ) {
             yyerrorf( "incompatible keywords for assignment to component - %s", msg );
         } else {
@@ -3673,7 +3687,8 @@ static void compiler_compile_sti_for_assign_or_init( COMPILER *cc, int is_init,
 
             if(!is_init){
                 assignment_type_t assignment_type = compiler_get_last_assignment_type(cc);
-                check_assignment_allowed_with_keywords_to_component(expr, lval, assignment_type);
+                check_assignment_allowed_with_keywords_to_component(
+                    expr, lval, element_type, assignment_type );
             }
 
 	    compiler_init_operator_description( &od, cc, expr_type, "sti", 2, ex );
