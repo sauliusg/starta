@@ -84,6 +84,6 @@ null class C {
     // the readonly component can not be modified, not about the
     // 'unaliased' value:
     
-    // z[1][2] ++; // ERROR, incompatible keywords for assignment to component - 'local readonly.component <- unaliased' is not allowed
+    // z[1][2] ++; // ERROR, cannot modify local readonly value
     . z[1][2];
 }
