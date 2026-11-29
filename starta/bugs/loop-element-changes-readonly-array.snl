@@ -33,3 +33,6 @@ begin
     return sum
 end;
 
+. f2 ( n );
+. n [0];
+. n [1];
