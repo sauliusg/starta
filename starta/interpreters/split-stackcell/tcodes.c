@@ -3971,6 +3971,34 @@ int PLD( INSTRUCTION_FN_ARGS )
 }
 
 /*
+ PLDM (destructively load reference using move operation by assigning null)
+
+ bytcode:
+ PLDM offset
+
+ stack:
+ --> value
+
+ 'offset' identifies local variable relative to 'istate.fp', and the value
+ of this variable is loaded onto the stack. The value is reference to
+ an allocated (and garbage-collectable) data block.
+
+ */
+
+int PLDM( INSTRUCTION_FN_ARGS )
+{
+    ssize_t offset = istate.code[istate.ip+1].ssizeval;
+
+    TRACE_FUNCTION();
+
+    istate.ep --;
+    STACKCELL_MOVE_PTR( istate.ep[0], istate.fp[offset] );
+    STACKCELL_ZERO_PTR( istate.fp[offset] );
+
+    return 2;
+}
+
+/*
  PLDA (load reference-variable address)
 
  bytcode:
