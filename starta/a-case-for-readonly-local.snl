@@ -81,7 +81,7 @@ vector_sum (r, a, b);
 
 . "====";
 
-// var y = a[]; fails – but it should not.
+var yy = a[]; // OK
 mutable y = clone (a, 1);
 
 . y;
