@@ -1193,37 +1193,37 @@ inline bytecode function length( local readonly m : ref ) : int
     LENGTH
 }
 
-inline bytecode function llength( m : ref ) : long
+inline bytecode function llength( local readonly m : ref ) : long
 {
     LLENGTH
 }
 
-inline bytecode function last( m : ref ) : int
+inline bytecode function last( local readonly m : ref ) : int
 {
     LENGTH LDC 1 SUB
 }
 
-inline bytecode function llast( m : ref ) : long
+inline bytecode function llast( local readonly m : ref ) : long
 {
     LLENGTH LLDC 1 LSUB
 }
 
-inline bytecode function nref( m : ref ) : int
+inline bytecode function nref( local readonly m : ref ) : int
 {
     NREF
 }
 
-inline bytecode function lnref( m : ref ) : long
+inline bytecode function lnref( local readonly m : ref ) : long
 {
     LNREF
 }
 
-inline bytecode function capacity( m : array ) : int
+inline bytecode function capacity( local readonly m : array ) : int
 {
     CAPACITY
 }
 
-inline bytecode function lcapacity( m : array ) : long
+inline bytecode function lcapacity( local readonly m : array ) : long
 {
     LCAPACITY
 }
