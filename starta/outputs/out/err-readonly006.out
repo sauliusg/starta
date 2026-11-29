@@ -1,4 +1,5 @@
-60
-60
-0
-0
+./sl: inputs/err-readonly006.snl(26,30): ERROR, writable loop variable 'element' cannot write back to readonly elements
+    foreach var element in m do
+                             ^
+./sl: 1 error(s) detected
+

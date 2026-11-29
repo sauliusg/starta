@@ -20,7 +20,7 @@ inline bytecode function trim( a : array of T ): array of T { TRIM }
 
 function print_array( array of type T a; function ( array of type T element ) print )
 {
-    foreach var T e in a do
+    foreach readonly T e in a do
         print( e );
     enddo
 }

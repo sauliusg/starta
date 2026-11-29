@@ -1,0 +1,37 @@
+use std;
+
+function reject_existing_target (values : array of int)
+{
+    var element : int;
+    foreach element in values do
+        element++;
+    enddo;
+
+    for (element => values) {
+        element++;
+    }
+}
+
+var rows : array of readonly array of int = new int[2][2];
+foreach (var row in rows) {
+    row[0]++;
+}
+
+foreach (readonly row in rows) {
+    row[0]++;
+}
+
+var values = [1, 2];
+foreach (local readonly element in values) {
+    element = 0;
+}
+
+function reject_reference_binding (values : int[][])
+{
+    var copy = [for var row in values: row];
+}
+
+function reject_reference_escape (values : int[][])
+{
+    var copy = [for readonly row in values: row];
+}

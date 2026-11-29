@@ -1,0 +1,23 @@
+./sl: inputs/err-foreach002.snl(6,31): ERROR, writable loop target cannot write back to readonly elements
+    foreach element in values do
+                              ^
+./sl: inputs/err-foreach002.snl(10,27): ERROR, writable loop target cannot write back to readonly elements
+    for (element => values) {
+                          ^
+./sl: inputs/err-foreach002.snl(16,25): ERROR, writable loop variable 'row' cannot write back to readonly elements
+foreach (var row in rows) {
+                        ^
+./sl: inputs/err-foreach002.snl(21,11): ERROR, cannot modify readonly value
+    row[0]++;
+          ^
+./sl: inputs/err-foreach002.snl(26,16): ERROR, cannot assign to readonly loop variable 'element'
+    element = 0;
+               ^
+./sl: inputs/err-foreach002.snl(31,43): ERROR, incompatible keywords for assignment to root variable 'row' - 'mutable = readonly' is not allowed.
+    var copy = [for var row in values: row];
+                                          ^
+./sl: inputs/err-foreach002.snl(36,48): ERROR, incompatible keywords for assignment to component - 'mutable.component = readonly' is not allowed.
+    var copy = [for readonly row in values: row];
+                                               ^
+./sl: 7 error(s) detected
+

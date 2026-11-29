@@ -395,35 +395,6 @@ void enode_reset_all_keyword_flags( ENODE *enode ) {
     enode_reset_flags( enode, keyword_flags );
 }
 
-void enode_append_to_dnode_keyword_flags( ENODE *enode, DNODE *dnode )
-{
-    assert( enode );
-    assert( dnode );
-    if( enode_has_flags( enode, EF_IS_READONLY )) {
-        enode_reset_all_keyword_flags(enode);
-        dnode_set_flags( dnode, DF_IS_READONLY );
-    }
-    if( enode_has_flags( enode, EF_IS_IMMUTABLE )) {
-        enode_reset_all_keyword_flags(enode);
-        dnode_set_flags( dnode, DF_IS_IMMUTABLE );
-    }
-    if( enode_has_flags( enode, EF_IS_UNALIASED )) {
-        enode_reset_all_keyword_flags(enode);
-        dnode_set_flags( dnode, DF_IS_UNALIASED );
-    }
-    if( enode_has_flags( enode, EF_IS_LOCAL )) {
-        enode_reset_all_keyword_flags(enode);
-        dnode_set_flags( dnode, DF_IS_LOCAL );
-    }
-    if( enode_has_flags( enode, EF_IS_READLOCAL )) {
-        enode_reset_all_keyword_flags(enode);
-        dnode_set_flags( dnode, DF_IS_READLOCAL );
-    }
-    if( enode_has_flags( enode, EF_IS_MUTABLE )) {
-        dnode_set_flags( dnode, DF_IS_MUTABLE );
-    }
-}
-
 void enode_append_enode_keyword_flags( ENODE *target, ENODE *source )
 {
     assert( target );

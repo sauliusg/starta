@@ -539,7 +539,9 @@ static void track_alias_when_assigning_unaliased_to_local(DNODE *lhs_variable, E
         return;
     }
 
-    dnode_insert_aliases(dnode_unaliased, lhs_variable);
+    if( dnode_unaliased && dnode_has_flags( dnode_unaliased, DF_IS_UNALIASED )) {
+        dnode_insert_aliases( dnode_unaliased, lhs_variable );
+    }
 }
 
 static void check_assignment_allowed_due_to_potential_mutable_alias(ENODE *rhs_expr, assignment_type_t assignment_type){
@@ -556,8 +558,9 @@ static void check_assignment_allowed_due_to_potential_mutable_alias(ENODE *rhs_e
     }
 
     DNODE* dnode_unaliased = enode_reference_variable(rhs_expr);
+    if( !dnode_unaliased ) return;
     DNODE* dnode_local = dnode_unaliased_first_local_alias(dnode_unaliased);
-    if(dnode_unaliased == NULL || dnode_local == NULL){
+    if( !dnode_local ){
         return;
     }
 
@@ -3952,6 +3955,11 @@ static void compiler_compile_variable_assignment( COMPILER *cc,
                                                   DNODE *variable,
                                                   cexception_t *ex )
 {
+    if( variable && dnode_has_flags( variable, DF_READONLY_ITERATOR )) {
+        yyerrorf( "cannot assign to readonly loop variable '%s'", dnode_name( variable ));
+        compiler_drop_top_expression( cc );
+        return;
+    }
     compiler_compile_variable_assignment_or_init(
         cc, variable, ex );
 }
@@ -5630,6 +5638,180 @@ static void compiler_compile_load_variable_address( COMPILER *cc,
                                                     cexception_t *ex )
 {
     compiler_compile_ld( cc, varnode, "lda", LDA, new_tnode_addressof, ex );
+}
+
+static int compiler_iteration_elements_are_readonly( ENODE *collection )
+{
+    DNODE *element = tnode_array_element( enode_type( collection ));
+    return enode_has_flags( collection, EF_IS_READONLY | EF_IS_IMMUTABLE |
+                                       EF_IS_READLOCAL ) ||
+        ( dnode_keyword_flags( element ) &
+          (DF_IS_READONLY | DF_IS_IMMUTABLE | DF_IS_READLOCAL) );
+}
+
+static void compiler_qualify_iteration_element( ENODE *element, ENODE *collection )
+{
+    dnode_flag_t qualifier = dnode_keyword_flags(
+        tnode_array_element( enode_type( collection )));
+    enode_reset_all_keyword_flags( element );
+    enode_append_enode_keyword_flags( element, collection );
+    enode_apply_array_element_qualifier( element, qualifier );
+    if( !enode_count_total_shared_state_keyword_flags( enode_flags( element ))) {
+        enode_set_flags( element, EF_IS_MUTABLE );
+    }
+}
+
+/* The stack top is a duplicate of the collection's current pointer. */
+static void compiler_make_iteration_element_address(
+    COMPILER *cc, ENODE *collection, cexception_t *ex )
+{
+    compiler_make_stack_top_element_type( cc );
+    compiler_make_stack_top_addressof( cc, ex );
+    compiler_qualify_iteration_element( cc->e_stack, collection );
+}
+
+static void compiler_load_iteration_element(
+    COMPILER *cc, ENODE *collection, cexception_t *ex )
+{
+    TNODE *aggregate_type = enode_type( collection );
+    compiler_make_stack_top_element_type( cc );
+    compiler_make_stack_top_addressof( cc, ex );
+    if( tnode_kind( aggregate_type ) == TK_ARRAY ) {
+        compiler_compile_ldi( cc, ex );
+    } else {
+        compiler_emit( cc, ex, "\tc\n", GLDI );
+        compiler_stack_top_dereference( cc );
+    }
+    ENODE *element = cc->e_stack;
+    compiler_qualify_iteration_element( element, collection );
+    enode_reset_flags( element, EF_IS_REPLACEABLE_IMMUTABLE_SLOT );
+    enode_set_flags( element, EF_IS_VARIABLE );
+    enode_set_dnode_variable( element, enode_reference_variable( collection ));
+}
+
+static void compiler_declare_iteration_variable(
+    COMPILER *cc, DNODE *variable, cexception_t *ex )
+{
+    TNODE *aggregate_type = enode_type( cc->e_stack );
+    TNODE *element_type = aggregate_type ? tnode_element_type( aggregate_type ) : NULL;
+    if( !dnode_type( variable ) && element_type ) {
+        dnode_append_type( variable, share_tnode( element_type ));
+        dnode_assign_offset( variable, &cc->local_offset );
+    }
+    if( dnode_has_flags( variable, DF_IS_READONLY | DF_IS_IMMUTABLE | DF_IS_READLOCAL )) {
+        dnode_set_flags( variable, DF_READONLY_ITERATOR );
+    }
+
+    DNODE *volatile shared_variable = share_dnode( variable );
+    cexception_t inner;
+    cexception_guard( inner ) {
+        compiler_vartab_insert_named_vars( cc, &shared_variable, &inner );
+    }
+    cexception_catch {
+        delete_dnode( shared_variable );
+        cexception_reraise( inner, ex );
+    }
+    delete_dnode( shared_variable );
+}
+
+static void compiler_initialise_iteration_variable(
+    COMPILER *cc, DNODE *variable, int write_back, cexception_t *ex )
+{
+    ENODE *collection = cc->e_stack;
+    int incompatible_write_back = write_back &&
+        dnode_has_flags( variable, DF_IS_MUTABLE | DF_IS_UNALIASED | DF_IS_LOCAL ) &&
+        compiler_iteration_elements_are_readonly( collection );
+    if( incompatible_write_back ) {
+        yyerrorf( "writable loop variable '%s' cannot write back to readonly elements",
+                  dnode_name( variable ));
+    }
+    compiler_compile_dup( cc, ex );
+    compiler_load_iteration_element( cc, collection, ex );
+    compiler_push_assignment_type( cc, incompatible_write_back ? AT_NONE : AT_COPY_TO_ROOT );
+    compiler_compile_variable_initialisation( cc, variable, ex );
+    compiler_pop_assignment_type( cc );
+}
+
+static void compiler_write_back_iteration_variable(
+    COMPILER *cc, DNODE *variable, cexception_t *ex )
+{
+    ENODE *collection = cc->e_stack;
+    if( !dnode_has_flags( variable, DF_IS_MUTABLE | DF_IS_UNALIASED | DF_IS_LOCAL ) ||
+        compiler_iteration_elements_are_readonly( collection )) return;
+
+    TNODE *aggregate_type = enode_type( collection );
+    compiler_compile_dup( cc, ex );
+    compiler_make_iteration_element_address( cc, collection, ex );
+    compiler_push_assignment_type( cc, AT_COPY_TO_COMPONENT );
+    compiler_compile_load_variable_value( cc, variable, ex );
+    if( tnode_kind( aggregate_type ) == TK_ARRAY ) {
+        compiler_compile_sti( cc, ex );
+    } else {
+        ENODE *value = cc->e_stack;
+        ENODE *address = enode_next( value );
+        check_assignment_allowed_with_keywords_to_component(
+            value, address, tnode_element_type( enode_type( address )),
+            AT_COPY_TO_COMPONENT );
+        compiler_emit( cc, ex, "\tc\n", GSTI );
+        compiler_drop_top_expression( cc );
+        compiler_drop_top_expression( cc );
+    }
+    compiler_pop_assignment_type( cc );
+}
+
+static void compiler_copy_iteration_element(
+    COMPILER *cc, int write_back, cexception_t *ex )
+{
+    ENODE *collection = cc->e_stack;
+    ENODE *target = enode_next( collection );
+    int incompatible_write_back = write_back &&
+        tnode_kind( enode_type( target )) == TK_ADDRESSOF &&
+        !enode_has_flags( target, EF_IS_READONLY | EF_IS_IMMUTABLE | EF_IS_READLOCAL ) &&
+        compiler_iteration_elements_are_readonly( collection );
+    if( incompatible_write_back ) {
+        yyerror( "writable loop target cannot write back to readonly elements" );
+    }
+
+    compiler_compile_over( cc, ex );
+    compiler_compile_over( cc, ex );
+    compiler_load_iteration_element( cc, collection, ex );
+    compiler_push_assignment_type( cc, incompatible_write_back ? AT_NONE : AT_COPY_TO_COMPONENT );
+    compiler_compile_sti( cc, ex );
+    compiler_pop_assignment_type( cc );
+}
+
+static void compiler_write_back_iteration_lvalue( COMPILER *cc, cexception_t *ex )
+{
+    ENODE *collection = cc->e_stack;
+    ENODE *target = enode_next( collection );
+    if( enode_has_flags( target, EF_IS_READONLY | EF_IS_IMMUTABLE | EF_IS_READLOCAL ) ||
+        compiler_iteration_elements_are_readonly( collection )) {
+        return;
+    }
+
+    compiler_compile_over( cc, ex );
+    compiler_compile_over( cc, ex );
+    compiler_make_iteration_element_address( cc, collection, ex );
+    compiler_compile_swap( cc, ex );
+    compiler_compile_ldi( cc, ex );
+    compiler_push_assignment_type( cc, AT_COPY_TO_COMPONENT );
+    compiler_compile_sti( cc, ex );
+    compiler_pop_assignment_type( cc );
+}
+
+static void compiler_store_iteration_result(
+    COMPILER *cc, ssize_t array_depth, cexception_t *ex )
+{
+    ENODE *result_array = cc->e_stack;
+    for( ssize_t i = 1; i < array_depth; i++ ) {
+        result_array = enode_next( result_array );
+    }
+    compiler_compile_peek( cc, array_depth, ex );
+    compiler_make_iteration_element_address( cc, result_array, ex );
+    compiler_compile_swap( cc, ex );
+    compiler_push_assignment_type( cc, AT_COPY_TO_COMPONENT );
+    compiler_compile_sti( cc, ex );
+    compiler_pop_assignment_type( cc );
 }
 
 static void compiler_fixup_function_calls( THRCODE *tc, DNODE *funct )
@@ -10045,7 +10227,7 @@ variable_access_identifier
 incdec_statement
   : variable_access_identifier __INC
       {
-          if( $1 && dnode_has_flags( $1, DF_IS_READONLY )) {
+          if( $1 && dnode_has_flags( $1, DF_IS_READONLY | DF_READONLY_ITERATOR )) {
               yyerrorf( "may not increment readonly variable '%s'",
                         dnode_name( $1 ));
           } else {
@@ -10066,7 +10248,7 @@ incdec_statement
       }
   | variable_access_identifier __DEC
       {
-          if( $1 && dnode_has_flags( $1, DF_IS_READONLY )) {
+          if( $1 && dnode_has_flags( $1, DF_IS_READONLY | DF_READONLY_ITERATOR )) {
               yyerrorf( "may not decrement readonly variable '%s'",
                         dnode_name( $1 ));
           } else {
@@ -11127,102 +11309,20 @@ control_statement
       }
     _IN expression
       {
-	DNODE *volatile loop_counter_var = $3;
-	DNODE *volatile shared_loop_counter = NULL;
-        TNODE *aggregate_expression_type = enode_type( compiler->e_stack );
-        TNODE *element_type = 
-            aggregate_expression_type ?
-            tnode_element_type( aggregate_expression_type ) : NULL;
         ssize_t neg_element_size = -1;
         ssize_t zero = 0;
 
-        enode_append_to_dnode_keyword_flags(compiler->e_stack, loop_counter_var);
-
-        /* stack now: ..., array_current_ptr */
-        if( element_type ) {
-            if( dnode_type( loop_counter_var ) == NULL ) {
-                dnode_append_type( loop_counter_var,
-                                   share_tnode( element_type ));
-            }
-            dnode_assign_offset( loop_counter_var,
-                                 &compiler->local_offset );
-        }
-
-        cexception_t inner;
-        cexception_guard( inner ) {
-            shared_loop_counter = share_dnode( loop_counter_var );
-            compiler_vartab_insert_named_vars( compiler, &shared_loop_counter,
-                                               &inner );
-
-            compiler_emit( compiler, &inner, "\tce\n", OFFSET, &neg_element_size );
-
-            compiler_push_relative_fixup( compiler, &inner );
-            compiler_emit( compiler, &inner, "\tce\n", JMP, &zero );
-
-            compiler_push_current_address( compiler, &inner );
-
-            /* stack now: ..., array_current_ptr */
-            /* Store the current array element into the loop variable: */
-            compiler_compile_dup( compiler, &inner );
-            compiler_make_stack_top_element_type( compiler );
-            compiler_make_stack_top_addressof( compiler, &inner );
-            if( aggregate_expression_type &&
-                tnode_kind( aggregate_expression_type ) == TK_ARRAY &&
-                element_type &&
-                tnode_kind( element_type ) != TK_PLACEHOLDER ) {
-                compiler_compile_ldi( compiler, &inner );
-                // fprintf(stderr, ">>>> compiled ..._ldi\n");
-                // fprintf(stderr, ">>>> aggregate expression kind: %s\n", tnode_kind_name(aggregate_expression_type));
-            } else {
-                compiler_emit( compiler, &inner, "\tc\n", GLDI );
-                compiler_stack_top_dereference( compiler );
-                // fprintf(stderr, ">>>> compiled ..._glti\n");
-                // fprintf(stderr, ">>>> aggregate expression kind: %s\n", tnode_kind_name(aggregate_expression_type));
-            }
-            compiler_compile_variable_initialisation
-                ( compiler, loop_counter_var, &inner );
-
-        }
-        cexception_catch {
-            delete_dnode( shared_loop_counter );
-            delete_dnode( loop_counter_var );
-            cexception_reraise( inner, px );
-        }
+        compiler_declare_iteration_variable( compiler, $3, px );
+        compiler_emit( compiler, px, "\tce\n", OFFSET, &neg_element_size );
+        compiler_push_relative_fixup( compiler, px );
+        compiler_emit( compiler, px, "\tce\n", JMP, &zero );
+        compiler_push_current_address( compiler, px );
+        compiler_initialise_iteration_variable( compiler, $3, 1, px );
       }
-     loop_body
+    loop_body
       {
-	dnode_flag_t variable_keyword_flags = $2;
-	DNODE *loop_counter_var = $3;
-        dnode_set_flags( loop_counter_var, variable_keyword_flags );
-        /* stack now: ..., array_current_ptr */
-
-        /* Store the the loop variable back into the current array element: */
-        if( dnode_has_flags(loop_counter_var, DF_IS_MUTABLE | DF_IS_UNALIASED | DF_IS_LOCAL) ) {
-            TNODE *aggregate_expression_type = enode_type( compiler->e_stack );
-            TNODE *element_type = 
-                aggregate_expression_type ?
-                tnode_element_type( aggregate_expression_type ) : NULL;
-
-            compiler_compile_dup( compiler, px );
-            compiler_make_stack_top_element_type( compiler );
-            compiler_make_stack_top_addressof( compiler, px );
-            compiler_compile_load_variable_value( compiler,
-                                                  loop_counter_var, px );
-            if( aggregate_expression_type &&
-                tnode_kind( aggregate_expression_type ) == TK_ARRAY &&
-                tnode_kind( element_type ) != TK_PLACEHOLDER
-                ) {
-                compiler_compile_sti( compiler, px );
-                // fprintf(stderr, ">>>> compiled ..._sti\n");
-                // fprintf(stderr, ">>>> aggregate expression kind: %s\n", tnode_kind_name(aggregate_expression_type));
-            } else {
-                compiler_emit( compiler, px, "\tc\n", GSTI );
-                compiler_drop_top_expression( compiler );
-                compiler_drop_top_expression( compiler );
-                // fprintf(stderr, ">>>> compiled ..._gsti\n");
-                // fprintf(stderr, ">>>> aggregate expression kind: %s\n", tnode_kind_name(aggregate_expression_type));
-            }
-        }
+        DNODE *loop_counter_var = $3;
+        compiler_write_back_iteration_variable( compiler, loop_counter_var, px );
 
         $3 = NULL;
         delete_dnode( loop_counter_var );
@@ -11257,8 +11357,6 @@ control_statement
       }
     expression
       {
-        // FIXME: need to detect if it's copy to root or copy to component
-        compiler_push_assignment_type(compiler, AT_COPY_TO_COMPONENT);
         /* stack now:
            ..., lvariable_address, array_last_ptr */
         ssize_t neg_element_size = -1;
@@ -11276,33 +11374,11 @@ control_statement
 
         /* stack now: ..., lvariable_address, array_current_ptr */
         /* Store the current array element into the loop variable: */
-        compiler_compile_over( compiler, px );
-        compiler_compile_over( compiler, px );
-        compiler_make_stack_top_element_type( compiler );
-        compiler_make_stack_top_addressof( compiler, px );
-        compiler_compile_ldi( compiler, px );
-        compiler_compile_sti( compiler, px );
-        compiler_pop_assignment_type(compiler);
+        compiler_copy_iteration_element( compiler, 1, px );
       }
      loop_body
       {
-        /* stack now:
-           ..., lvariable_address, array_current_ptr */
-        ENODE *loop_var = compiler->e_stack; /* array_current_ptr */
-        loop_var = loop_var ? enode_next( loop_var ) : NULL; /* lvariable_address */
-        
-        if( loop_var && !enode_has_flags( loop_var, EF_IS_READONLY )) {
-            /* Store the current array element into the loop variable: */
-            /* stack now:
-               ..., lvariable_address, array_current_ptr */
-            compiler_compile_over( compiler, px );
-            compiler_compile_over( compiler, px );
-            compiler_make_stack_top_element_type( compiler );
-            compiler_make_stack_top_addressof( compiler, px );
-            compiler_compile_swap( compiler, px );
-            compiler_compile_ldi( compiler, px );
-            compiler_compile_sti( compiler, px );
-        }
+        compiler_write_back_iteration_lvalue( compiler, px );
 
 	compiler_fixup_op_continue( compiler, px );
 	compiler_fixup_here( compiler );
@@ -11334,94 +11410,20 @@ control_statement
       }
     in_loop_separator expression ')'
       {
-	DNODE *volatile loop_counter_var = $4;
-	DNODE *volatile shared_loop_counter = NULL;
-        TNODE *aggregate_expression_type = enode_type( compiler->e_stack );
-        TNODE *element_type = 
-            aggregate_expression_type ?
-            tnode_element_type( aggregate_expression_type ) : NULL;
         ssize_t neg_element_size = -1;
         ssize_t zero = 0;
 
-        enode_append_to_dnode_keyword_flags(compiler->e_stack, loop_counter_var);
-
-        /* stack now: ..., array_current_ptr */
-        if( element_type ) {
-            if( dnode_type( loop_counter_var ) == NULL ) {
-                dnode_append_type( loop_counter_var,
-                                   share_tnode( element_type ));
-            }
-            dnode_assign_offset( loop_counter_var,
-                                 &compiler->local_offset );
-        }
-
-        cexception_t inner;
-        cexception_guard( inner ) {
-            shared_loop_counter = share_dnode( loop_counter_var );
-
-            compiler_vartab_insert_named_vars( compiler, &shared_loop_counter,
-                                               &inner );
-
-            compiler_emit( compiler, &inner, "\tce\n", OFFSET,
-                           &neg_element_size );
-
-            compiler_push_relative_fixup( compiler, &inner );
-            compiler_emit( compiler, &inner, "\tce\n", JMP, &zero );
-
-            compiler_push_current_address( compiler, &inner );
-
-            /* stack now: ..., array_current_ptr */
-            /* Store the current array element into the loop variable: */
-            compiler_compile_dup( compiler, &inner );
-            compiler_make_stack_top_element_type( compiler );
-            compiler_make_stack_top_addressof( compiler, &inner );
-            if( aggregate_expression_type &&
-                tnode_kind( aggregate_expression_type ) == TK_ARRAY &&
-                tnode_kind( element_type ) != TK_PLACEHOLDER ) {
-                compiler_compile_ldi( compiler, &inner );
-            } else {
-                compiler_emit( compiler, &inner, "\tc\n", GLDI );
-                compiler_stack_top_dereference( compiler );
-            }
-            compiler_compile_variable_initialisation
-                ( compiler, loop_counter_var, &inner );
-        }
-        cexception_catch {
-            delete_dnode( loop_counter_var );
-            delete_dnode( shared_loop_counter );
-            cexception_reraise( inner, px );
-        }
-        delete_dnode( shared_loop_counter );
+        compiler_declare_iteration_variable( compiler, $4, px );
+        compiler_emit( compiler, px, "\tce\n", OFFSET, &neg_element_size );
+        compiler_push_relative_fixup( compiler, px );
+        compiler_emit( compiler, px, "\tce\n", JMP, &zero );
+        compiler_push_current_address( compiler, px );
+        compiler_initialise_iteration_variable( compiler, $4, 1, px );
       }
-     loop_body
+    loop_body
       {
-        dnode_flag_t variable_keyword_flags = $3;
-	DNODE *loop_counter_var = $4;
-        dnode_set_flags( loop_counter_var, variable_keyword_flags );
-        /* stack now: ..., array_current_ptr */
-
-        /* Store the the loop variable back into the current array element: */
-        if( dnode_has_flags(loop_counter_var, DF_IS_MUTABLE | DF_IS_UNALIASED | DF_IS_LOCAL) ) {
-            TNODE *aggregate_expression_type = enode_type( compiler->e_stack );
-            TNODE *element_type = 
-                aggregate_expression_type ?
-                tnode_element_type( aggregate_expression_type ) : NULL;
-
-            compiler_compile_dup( compiler, px );
-            compiler_make_stack_top_element_type( compiler );
-            compiler_make_stack_top_addressof( compiler, px );
-            compiler_compile_load_variable_value( compiler,
-                                                  loop_counter_var, px );
-            if( aggregate_expression_type &&
-                tnode_kind( aggregate_expression_type ) == TK_ARRAY &&
-                tnode_kind( element_type ) != TK_PLACEHOLDER ) {
-                compiler_compile_sti( compiler, px );
-            } else {
-                compiler_emit( compiler, px, "\tc\n", GSTI );
-                compiler_drop_top_expression( compiler );
-                compiler_drop_top_expression( compiler );
-            }
-        }
+        DNODE *loop_counter_var = $4;
+        compiler_write_back_iteration_variable( compiler, loop_counter_var, px );
 
         $4 = NULL;
         delete_dnode( loop_counter_var );
@@ -11473,33 +11475,12 @@ control_statement
 
         /* stack now: ..., lvariable_address, array_current_ptr */
         /* Store the current array element into the loop variable: */
-        compiler_compile_over( compiler, px );
-        compiler_compile_over( compiler, px );
-        compiler_make_stack_top_element_type( compiler );
-        compiler_make_stack_top_addressof( compiler, px );
-        compiler_compile_ldi( compiler, px );
-        compiler_compile_sti( compiler, px );
+        compiler_copy_iteration_element( compiler, 1, px );
         compiler_end_subscope( compiler, px );
       }
      loop_body
       {
-        /* stack now:
-           ..., lvariable_address, array_current_ptr */
-        ENODE *loop_var = compiler->e_stack; /* array_current_ptr */
-        loop_var = loop_var ? enode_next( loop_var ) : NULL; /* lvariable_address */
-        
-        if( loop_var && !enode_has_flags( loop_var, EF_IS_READONLY )) {
-            /* Store the current array element into the loop variable: */
-            /* stack now:
-               ..., lvariable_address, array_current_ptr */
-            compiler_compile_over( compiler, px );
-            compiler_compile_over( compiler, px );
-            compiler_make_stack_top_element_type( compiler );
-            compiler_make_stack_top_addressof( compiler, px );
-            compiler_compile_swap( compiler, px );
-            compiler_compile_ldi( compiler, px );
-            compiler_compile_sti( compiler, px );
-        }
+        compiler_write_back_iteration_lvalue( compiler, px );
 
 	compiler_fixup_op_continue( compiler, px );
 	compiler_fixup_here( compiler );
@@ -15208,14 +15189,8 @@ array_expression
       /* Will return here in the next loop iteration: */
       compiler_push_current_address( compiler, px );
         
-      /* Store the current array element into the loop variable: */
-      compiler_compile_over( compiler, px );
-      compiler_compile_over( compiler, px );
-      compiler_make_stack_top_element_type( compiler );
-      compiler_make_stack_top_addressof( compiler, px );
-      compiler_compile_ldi( compiler, px );
-      compiler_compile_sti( compiler, px );
-        
+      compiler_copy_iteration_element( compiler, 0, px );
+
       compiler_emit( compiler, px, "\n" );
       /* ..., new_array, lvariable_address, array_last_ptr */
 
@@ -15223,11 +15198,7 @@ array_expression
       /* ..., new_array, lvariable_address, array_last_ptr, expression */
 
       /* Store array element: */
-      compiler_compile_peek( compiler, 4, px );
-      compiler_make_stack_top_element_type( compiler );
-      compiler_make_stack_top_addressof( compiler, px );
-      compiler_compile_swap( compiler, px );
-      compiler_compile_sti( compiler, px );
+      compiler_store_iteration_result( compiler, 4, px );
       /* ..., new_array, lvariable_address, array_last_ptr */
       /* Advance the target array pointer: */
       compiler_compile_rot( compiler, px );
@@ -15373,32 +15344,7 @@ array_expression
     }
     _IN expression ':'
     {
-        DNODE *volatile loop_counter_var = $4;
-        TNODE *aggregate_expression_type = enode_type( compiler->e_stack );
-        TNODE *element_type = 
-            aggregate_expression_type ?
-            tnode_element_type( aggregate_expression_type ) : NULL;
-
-        enode_append_to_dnode_keyword_flags(compiler->e_stack, loop_counter_var);
-
-        if( element_type ) {
-            if( dnode_type( loop_counter_var ) == NULL ) {
-                dnode_append_type( loop_counter_var,
-                                   share_tnode( element_type ));
-            }
-            dnode_assign_offset( loop_counter_var,
-                                 &compiler->local_offset );
-        }
-
-        cexception_t inner;
-        cexception_guard( inner ) {
-            compiler_vartab_insert_named_vars( compiler, &loop_counter_var, &inner );
-        }
-        cexception_catch {
-            delete_dnode( loop_counter_var );
-            cexception_reraise( inner, px );
-        }
-        /* stack now: ..., array_current_ptr == array */
+        compiler_declare_iteration_variable( compiler, $4, px );
         compiler_push_thrcode( compiler, px );
     }
     expression ']'
@@ -15415,30 +15361,9 @@ array_expression
         /* stack now: ..., new_array, array_current_ptr == array */
         compiler_push_current_address( compiler, px );
 
-        /* Store the current array element into the loop variable: */
-        /* stack now: ..., new_array, array_current_ptr */
-        compiler_compile_dup( compiler, px );
-        compiler_make_stack_top_element_type( compiler );
-        compiler_make_stack_top_addressof( compiler, px );
+        compiler_initialise_iteration_variable( compiler, $4, 0, px );
+        dispose_dnode( &$4 );
 
-        DNODE *loop_counter_var = $4;
-        TNODE *aggregate_expression_type = enode_type( compiler->e_stack );
-        TNODE *element_type = 
-            aggregate_expression_type ?
-            tnode_element_type( aggregate_expression_type ) : NULL;
-
-        if( aggregate_expression_type &&
-            tnode_kind( aggregate_expression_type ) == TK_ARRAY &&
-            element_type &&
-            tnode_kind( element_type ) != TK_PLACEHOLDER ) {
-            compiler_compile_ldi( compiler, px );
-        } else {
-            compiler_emit( compiler, px, "\tc\n", GLDI );
-            compiler_stack_top_dereference( compiler );
-        }
-        compiler_compile_variable_initialisation
-            ( compiler, loop_counter_var, px );
-        
         compiler_emit( compiler, px, "\n" );
         /* ..., new_array, array_last_ptr */
 
@@ -15446,11 +15371,7 @@ array_expression
         /* ..., new_array, array_last_ptr, expression */
 
         /* Store a new array element: */
-        compiler_compile_peek( compiler, 3, px );
-        compiler_make_stack_top_element_type( compiler );
-        compiler_make_stack_top_addressof( compiler, px );
-        compiler_compile_swap( compiler, px );
-        compiler_compile_sti( compiler, px );
+        compiler_store_iteration_result( compiler, 3, px );
         /* ..., new_array, array_last_ptr */
         /* Advance the target array pointer: */
         compiler_compile_swap( compiler, px );

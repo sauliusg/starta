@@ -55,6 +55,7 @@ typedef enum {
     DF_IS_READLOCAL = 0x4000, // used for 'local readonly' combination
 
     DF_IS_FINAL = 0x8000, /* Final variables can only be assigned once (keyword idea from Java) */
+    DF_READONLY_ITERATOR = 0x10000, /* Read-only loop binding with implicit initialisation. */
 } dnode_flag_t;
 
 void dnode_remove_all_aliases(DNODE *node);

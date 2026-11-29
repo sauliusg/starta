@@ -81,8 +81,8 @@ use std;
 {
     type C = null class {}
     unaliased a = [new C];
-    for (local b in a) {
-        immutable c <- a; // FIXME: Should be ERROR
+    for (local readonly b in a) {
+        immutable c <- a; // ERROR
     }
 }
 {
