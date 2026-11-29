@@ -1,0 +1,98 @@
+//--*- Java -*--
+// Starta compiler tests.
+//
+// Experiment and discuss the "local" and "readonly" keyword properties.
+//
+
+use std;
+
+// For function parameters it makes a lot of sens to combine keywords
+// "local" and "readonly".
+
+// Rationale: a lot of functions do not modify they parameters
+// (i.e. their parameters are "readonly"), and do not make additional
+// aliases to their parameters (i.e. their parameters are
+// "local"). Such functions can accept the _broadest_ possible set of
+// arguments without compromising the global program invariants. In
+// particular, such function can accept "immutable" actual parameters
+// (becasue the functions will not modify them), and they can accept
+// temporarily "unaliased" parameters (since they will not make extra
+// aliases and all local aliases, including the arguments, will cease
+// existing when the function exits). They can also accept "local"
+// parameters with the same promises.
+
+// Thes use cases of such parameters are shown below:
+
+// A procedure that calculates a vector sum; it uses pre-allocated
+// memory for efficiency. NB: this procedure will also work correctly
+// when the output and the input arrays are all the same!
+
+// Without the simultaneous "local" and "readonly" keywords on it's
+// 'a' and 'b' arguments the procedure "vector_sum" will not be able
+// to accept either "local" and "unaliased" or "immutable" actual
+// parameters:
+
+procedure vector_sum (local result : float[]; local readonly a, b : float[])
+{
+    // requires:
+    assert (length(a) == length (b));
+    assert (length(a) == length (result));
+
+    for var i = 0 to last (a) do
+        result [i] = a [i] + b [i];
+    enddo;
+}
+
+procedure sum_in_place (local a : float[]; local readonly b : float[])
+{
+    vector_sum (a, a, b);
+}
+
+function sum (local readonly a, b : float[]) -> float[]
+{
+    unaliased r = new float [length (a)];
+    vector_sum (r, a, b);
+    return r;
+}
+
+// Tests:
+
+// Printing out array values:
+operator "." (a : float[])
+{
+    var sep = "";
+    < "[";
+    for var e in a do
+        < sep, e;
+        sep = ",";
+    enddo
+    < "]";
+}
+
+unaliased r = new float [3];
+unaliased a = [10.0, 20.0, 30.0];
+unaliased b = [3.0, 0.0, 4.0];
+
+readonly x = a[];
+
+vector_sum (r, a, b);
+
+. r;
+
+. "====";
+
+var yy = a[]; // OK
+mutable y = clone (a, 1);
+
+. y;
+
+sum_in_place (y, b);
+
+. y;
+
+. "====";
+
+immutable p <- sum (a, b); // fails since the return value of 'sum' is not 'unaliased'.
+
+. sum (y, a);
+. sum (b, a);
