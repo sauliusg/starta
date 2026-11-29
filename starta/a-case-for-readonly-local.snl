@@ -32,7 +32,7 @@ use std;
 // to accept either "local" and "unaliased" or "immutable" actual
 // parameters:
 
-procedure dot_product (local result : float[]; readonly a, b : float[])
+procedure dot_product (local result : float[]; local readonly a, b : float[])
 {
     // requires:
     assert (length(a) == length (b));
@@ -43,13 +43,12 @@ procedure dot_product (local result : float[]; readonly a, b : float[])
     enddo;
 }
 
-
-procedure dot_in_place (local a : float[]; readonly b : float[])
+procedure dot_in_place (local a : float[]; local readonly b : float[])
 {
     dot_product (a, a, b);
 }
 
-function dot (readonly a, b : float[]) -> unaliased float[]
+function dot (local readonly a, b : float[]) -> unaliased float[]
 {
     unaliased r = new float [length (a)];
     dot_product (r, a, b);
@@ -74,7 +73,7 @@ unaliased r = new float [3];
 unaliased a = [10.0, 20.0, 30.0];
 unaliased b = [3.0, 0.0, 4.0];
 
-readonly x = a;
+readonly x = a[];
 
 dot_product (r, a, b);
 
@@ -93,8 +92,7 @@ dot_in_place (y, b);
 
 . "====";
 
-immutable p <- dot (a, b); // should fail when return value is a default ("mutable") but doesn't;
-                           // should allow '=' from a function returning "unaliased";
+immutable p <- dot (a, b); // would fail if the return value of 'dot' where not 'unaliased'.
 
 . dot (y, a);
 . dot (b, a);
