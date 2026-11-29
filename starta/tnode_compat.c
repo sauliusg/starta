@@ -320,27 +320,9 @@ DNODE *tnode_array_element( TNODE *tnode )
     return tnode ? tnode->array_element : NULL;
 }
 
-DNODE *tnode_array_prefix( TNODE *tnode )
-{
-    return tnode ? tnode->array_prefix : NULL;
-}
-
-void tnode_insert_array_prefix( TNODE *tnode, DNODE *prefix )
-{
-    assert( tnode );
-    assert( !tnode->array_prefix );
-    tnode->array_prefix = prefix;
-}
-
 static dnode_flag_t tnode_array_element_qualifier( TNODE *tnode )
 {
     return dnode_keyword_flags( tnode_array_element( tnode ));
-}
-
-static dnode_flag_t tnode_array_type_qualifier( TNODE *tnode )
-{
-    return dnode_keyword_flags( tnode_array_prefix( tnode )) &
-        ( DF_IS_READONLY | DF_IS_IMMUTABLE | DF_IS_READLOCAL );
 }
 
 static int tnode_array_element_types_are_identical(
@@ -357,9 +339,7 @@ static int tnode_array_element_types_are_identical(
             return tnode_types_are_identical( t1, t2, generic_types, ex );
         }
 
-        return tnode_array_type_qualifier( t1 ) ==
-                tnode_array_type_qualifier( t2 ) &&
-            tnode_array_element_qualifier( t1 ) ==
+        return tnode_array_element_qualifier( t1 ) ==
                 tnode_array_element_qualifier( t2 ) &&
             tnode_array_element_types_are_identical(
                 tnode_element_type( t1 ), tnode_element_type( t2 ),
@@ -1124,8 +1104,6 @@ TNODE *new_tnode_with_concrete_types( TNODE *tnode_with_generics,
                         ( tnode_with_generics->element_type,
                           generic_table, has_generics, &inner );
 
-                    concrete_tnode->array_prefix =
-                        share_dnode( tnode_with_generics->array_prefix );
 
                     concrete_tnode->array_element = new_dnode_list_with_concrete_types
                         ( tnode_with_generics->array_element,

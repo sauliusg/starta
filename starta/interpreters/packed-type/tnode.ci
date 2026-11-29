@@ -30,7 +30,6 @@ struct TNODE {
                              implement */
     TNODE *element_type;  /* Component type for non-array types. */
     DNODE *array_element; /* Anonymous declaration shared by all array slots. */
-    DNODE *array_prefix;  /* Qualifier from a type description or named alias. */
     TNODE *generic_type;  /* for a TK_PAIR TNODE, this is an generic
                              type for which the 'concrete_type' will
                              provide a particular interpretation. */

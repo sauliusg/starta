@@ -1,11 +1,11 @@
 use std;
 
-var row : mutable array of int = [1, 2];
-var first_shared : unaliased array of immutable array of int = [row, [3, 4]];
-var last_shared : unaliased array of immutable array of int = [[3, 4], row];
-var deep_shared : unaliased array of immutable array of immutable array of int = [[[3, 4], row]];
-var wrong_elements : readonly array of readonly array of string = [[1, 2], [3, 4]];
-var wrong_dimensions : readonly array of readonly array of readonly array of int = [[1, 2], [3, 4]];
+mutable row : array of int = [1, 2];
+unaliased first_shared : array of immutable array of int = [row, [3, 4]];
+unaliased last_shared : array of immutable array of int = [[3, 4], row];
+unaliased deep_shared : array of immutable array of immutable array of int = [[[3, 4], row]];
+readonly wrong_elements : array of readonly array of string = [[1, 2], [3, 4]];
+readonly wrong_dimensions : array of readonly array of readonly array of int = [[1, 2], [3, 4]];
 
-var frozen : immutable array of immutable array of int = [[1, 2], [3, 4]];
+immutable frozen : array of immutable array of int = [[1, 2], [3, 4]];
 frozen[0] = [5, 6];

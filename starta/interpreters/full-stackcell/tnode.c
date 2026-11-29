@@ -81,7 +81,6 @@ void delete_tnode( TNODE *tnode )
 	delete_tnode( tnode->base_type );
 	delete_tnode( tnode->element_type );
 	delete_dnode( tnode->array_element );
-	delete_dnode( tnode->array_prefix );
 	delete_tnode( tnode->generic_type );
 	delete_tnode( tnode->concrete_type );
         delete_tlist( tnode->interfaces );
@@ -113,7 +112,6 @@ void tnode_traverse_rcount2( TNODE *tnode )
     tnode_traverse_rcount2( tnode->base_type );
     tnode_traverse_rcount2( tnode->element_type );
     dnode_traverse_rcount2( tnode->array_element );
-    dnode_traverse_rcount2( tnode->array_prefix );
     
     dnode_traverse_rcount2( tnode->fields );
     dnode_traverse_rcount2( tnode->operators );
@@ -148,7 +146,6 @@ void tnode_mark_accessible( TNODE *tnode )
     tnode_mark_accessible( tnode->base_type );
     tnode_mark_accessible( tnode->element_type );
     dnode_mark_accessible( tnode->array_element );
-    dnode_mark_accessible( tnode->array_prefix );
     
     dnode_mark_accessible( tnode->fields );
     dnode_mark_accessible( tnode->operators );
@@ -243,7 +240,6 @@ TNODE* tnode_break_cycles( TNODE *tnode )
         dispose_tnode( &tnode->base_type );
         dispose_tnode( &tnode->element_type );
         dispose_dnode( &tnode->array_element );
-        dispose_dnode( &tnode->array_prefix );
 
         tlist_break_cycles( tnode->interfaces );
         dispose_tlist( &tnode->interfaces );
@@ -307,7 +303,6 @@ TNODE *tnode_shallow_copy( TNODE *dst, TNODE *src )
 #endif
     dst_element = dst->element_type;
     delete_dnode( dst->array_element );
-    delete_dnode( dst->array_prefix );
     /* The field dst->base_type is simply copied along with all other
        fields, but wee need to delete it first, in case something is
        allocated there:. */
@@ -555,7 +550,6 @@ TNODE *new_tnode_derived( TNODE *volatile *base, cexception_t *ex )
 	assert( node != *base );
 	if( *base ) {
 	    node->element_type = share_tnode( (*base)->element_type );
-	    node->array_prefix = share_dnode( (*base)->array_prefix );
 	    if( (*base)->array_element ) {
 	        node->array_element = clone_dnode( (*base)->array_element, &inner );
 	    }
@@ -670,7 +664,6 @@ TNODE *copy_unnamed_tnode( TNODE *tnode, cexception_t *ex )
 	copy->flags = tnode->flags;
         /* tnode->name is not copied */
         copy->element_type = share_tnode( tnode->element_type );
-        copy->array_prefix = share_dnode( tnode->array_prefix );
         if( tnode->array_element ) {
             copy->array_element = clone_dnode( tnode->array_element, &inner );
         }
@@ -1210,7 +1203,6 @@ TNODE *new_tnode_implementation( TNODE *generic_tnode,
             cexception_reraise( inner, ex );
         }
 
-        array_type->array_prefix = share_dnode( generic_tnode->array_prefix );
         dnode_copy_flags( array_type->array_element,
                           dnode_keyword_flags( generic_tnode->array_element ));
         return array_type;

@@ -1,13 +1,13 @@
 use std;
 
-var inner_immutable : unaliased array of immutable array of int = new int[1][1];
+unaliased inner_immutable : array of immutable array of int = new int[1][1];
 inner_immutable[0][0] = 5;
 inner_immutable[0] = new int[1];
 
-var inner_readonly : mutable array of readonly array of int = new int[1][1];
+mutable inner_readonly : array of readonly array of int = new int[1][1];
 inner_readonly[0][0] = 5;
 
-var outer_readonly : readonly array of mutable array of int = new int[1][1];
+readonly outer_readonly : array of mutable array of int = new int[1][1];
 outer_readonly[0] = new int[1];
 outer_readonly[0][0] = 5;
 
@@ -15,7 +15,7 @@ immutable row = inner_immutable[0];
 row[0] = 5;
 
 var source = new int[1][1];
-var unique : unaliased array of mutable array of int = source;
+unaliased unique : array of mutable array of int = source;
 
-var local_readonly : local readonly array of immutable array of int = new int[1][1];
+local readonly local_readonly : array of immutable array of int = new int[1][1];
 local_readonly[0] = new int[1];

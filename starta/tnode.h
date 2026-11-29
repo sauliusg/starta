@@ -331,8 +331,6 @@ TNODE *tnode_element_type( TNODE *tnode );
 
 /* Borrowed declaration for an array slot. Its type may still be unknown. */
 DNODE *tnode_array_element( TNODE *tnode );
-DNODE *tnode_array_prefix( TNODE *tnode );
-void tnode_insert_array_prefix( TNODE *tnode, DNODE *prefix );
 TNODE *tnode_generic_type( TNODE *tnode );
 TNODE *tnode_concrete_type( TNODE *tnode );
 

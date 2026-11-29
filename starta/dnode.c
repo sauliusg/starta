@@ -753,20 +753,8 @@ const_value_t *dnode_value( DNODE *dnode )
 
 DNODE *dnode_set_flags( DNODE *dnode, dnode_flag_t flags )
 {
-    dnode_flag_t qualifier = DF_NONE;
-    TNODE *type;
-
     assert( dnode );
     dnode->flags |= flags;
-    type = dnode->tnode;
-    if( type && !(dnode->flags & (DF_IS_READONLY | DF_IS_IMMUTABLE |
-                                  DF_IS_READLOCAL))) {
-        qualifier = dnode_keyword_flags( tnode_array_prefix( type ));
-        if( qualifier != DF_NONE ) {
-            dnode_reset_all_keyword_flags( dnode );
-            dnode->flags |= qualifier;
-        }
-    }
     return dnode;
 }
 

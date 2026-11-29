@@ -1,6 +1,6 @@
 use std;
 
-var shared : mutable array of mutable array of int = new int[2][3];
-var frozen : mutable array of immutable array of int = shared;
-var wrong_elements : readonly array of readonly array of string = new int[2][3];
-var wrong_dimensions : readonly array of readonly array of readonly array of int = new int[2][3];
+mutable shared : array of mutable array of int = new int[2][3];
+mutable frozen : array of immutable array of int = shared;
+readonly wrong_elements : array of readonly array of string = new int[2][3];
+readonly wrong_dimensions : array of readonly array of readonly array of int = new int[2][3];

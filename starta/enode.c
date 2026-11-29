@@ -72,11 +72,9 @@ ENODE *enode_make_type_to_element_type( ENODE *enode )
 {
     assert( enode );
     if( enode->value.expr_type ) {
-        int was_address = tnode_kind( enode->value.expr_type ) == TK_ADDRESSOF;
         enode->value.expr_type =
             tnode_convert_to_element_type( enode->value.expr_type );
-        if( was_address )
-            enode_apply_array_type_qualifier( enode, enode->value.expr_type );
+        enode_reset_flags( enode, EF_IS_REPLACEABLE_IMMUTABLE_SLOT );
     }
     return enode;
 }
@@ -369,21 +367,20 @@ void enode_append_from_dnode_keyword_flags( ENODE *enode, DNODE *dnode )
     assert( dnode );
 
     enode_apply_keyword( enode, dnode_keyword_flags( dnode ));
-    enode_apply_array_type_qualifier( enode, dnode_type( dnode ));
 }
 
-void enode_apply_array_type_qualifier( ENODE *enode, TNODE *type )
+void enode_apply_array_element_qualifier( ENODE *enode, dnode_flag_t qualifier )
 {
-    if( enode && !enode_has_flags( enode, EF_IS_READONLY | EF_IS_IMMUTABLE |
-                                         EF_IS_READLOCAL )) {
-        enode_apply_keyword( enode, dnode_keyword_flags( tnode_array_prefix( type )));
+    if( !enode ) return;
+
+    int writable = !enode_has_flags( enode, EF_IS_READONLY | EF_IS_IMMUTABLE |
+                                            EF_IS_READLOCAL );
+    enode_reset_flags( enode, EF_IS_REPLACEABLE_IMMUTABLE_SLOT );
+    if( writable || qualifier == DF_IS_IMMUTABLE ) {
+        enode_apply_keyword( enode, qualifier );
     }
-}
-
-void enode_apply_array_element_qualifier( ENODE *enode, TNODE *type )
-{
-    if( enode ) {
-        enode_apply_keyword( enode, dnode_keyword_flags( tnode_array_element( type )));
+    if( writable && qualifier == DF_IS_IMMUTABLE ) {
+        enode_set_flags( enode, EF_IS_REPLACEABLE_IMMUTABLE_SLOT );
     }
 }
 

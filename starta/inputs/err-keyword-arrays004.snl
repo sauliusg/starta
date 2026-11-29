@@ -1,7 +1,9 @@
 use std;
 
 null class C {
-    mutable_children : mutable array of C;
-    local_children : local array of C;
-    nested_children : unaliased array of mutable array of C;
+    mutable mutable_children : array of C;
+    local local_children : array of C;
+    unaliased nested_children : array of mutable array of C;
 };
+
+type Locked = immutable array of array of int;

@@ -1,18 +1,18 @@
-./sl: inputs/err-keyword-arrays009.snl(4,65): ERROR, incompatible types for assignment to variable 'frozen'
-var frozen : immutable array of immutable array of int <- shared;
-                                                                ^
-./sl: inputs/err-keyword-arrays009.snl(4,65): ERROR, incompatible keywords for assignment to root variable 'frozen' - 'immutable <- mutable' is not allowed.
-var frozen : immutable array of immutable array of int <- shared;
-                                                                ^
-./sl: inputs/err-keyword-arrays009.snl(7,63): ERROR, incompatible types for assignment to variable 'copied'
-var copied : unaliased array of immutable array of int = owned;
-                                                              ^
-./sl: inputs/err-keyword-arrays009.snl(7,63): ERROR, incompatible keywords for assignment to root variable 'copied' - 'unaliased = unaliased' is not allowed.
-var copied : unaliased array of immutable array of int = owned;
-                                                              ^
-./sl: inputs/err-keyword-arrays009.snl(10,76): ERROR, incompatible types for assignment to variable 'frozen_borrowed'
-var frozen_borrowed : immutable array of immutable array of int <- borrowed;
-                                                                           ^
+./sl: inputs/err-keyword-arrays009.snl(4,61): ERROR, incompatible types for assignment to variable 'frozen'
+immutable frozen : array of immutable array of int <- shared;
+                                                            ^
+./sl: inputs/err-keyword-arrays009.snl(4,61): ERROR, incompatible keywords for assignment to root variable 'frozen' - 'immutable <- mutable' is not allowed.
+immutable frozen : array of immutable array of int <- shared;
+                                                            ^
+./sl: inputs/err-keyword-arrays009.snl(7,59): ERROR, incompatible types for assignment to variable 'copied'
+unaliased copied : array of immutable array of int = owned;
+                                                          ^
+./sl: inputs/err-keyword-arrays009.snl(7,59): ERROR, incompatible keywords for assignment to root variable 'copied' - 'unaliased = unaliased' is not allowed.
+unaliased copied : array of immutable array of int = owned;
+                                                          ^
+./sl: inputs/err-keyword-arrays009.snl(10,72): ERROR, incompatible types for assignment to variable 'frozen_borrowed'
+immutable frozen_borrowed : array of immutable array of int <- borrowed;
+                                                                       ^
 ./sl: inputs/err-keyword-arrays009.snl(13,19): ERROR, incompatible keywords for assignment to component - 'immutable.component <- unaliased' is not allowed.
 image[0] = [9, 10];
                   ^
