@@ -4,3 +4,8 @@ To reconnect, run:
   codex resume 01a1f8d0-c83d-7a60-9e87-6c2eb7f72ea3
 Stop the current turn: run codex agents, select this task, and press x.
 Token usage so far: total=414,527 input=368,548 (+ 15,349,504 cached) output=45,979 (reasoning 12,292)
+Disconnected from this task. Any running work continues.
+To reconnect, run:
+  codex resume 01a1f8d0-c83d-7a60-9e87-6c2eb7f72ea3
+Stop the current turn: run codex agents, select this task, and press x.
+Token usage so far: total=497,021 input=433,139 (+ 21,887,616 cached) output=63,882 (reasoning 19,517)

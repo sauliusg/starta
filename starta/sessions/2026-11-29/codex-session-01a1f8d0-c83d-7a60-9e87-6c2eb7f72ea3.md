@@ -18716,3 +18716,5019 @@ svn commit --file /tmp/starta-readonly-diagnostics-message.KJyHfF \
 ```
 
 [Commit message](/tmp/starta-readonly-diagnostics-message.KJyHfF) · [Target list](/tmp/starta-readonly-diagnostics-targets.xSoXop)
+
+## User
+
+The 'bugs/loop-element-changes-readonly-array.snl' contains an example how a function parameter which is readonly by default is errornously modified by a loop iteration variable. Update the compatibility checks to make sure that loop iteration variables are compatible with array components. Convert this bug case to a test case and add more test cases if needed. Make sure that loop iteration variables can be declared with the necessary keywords to ensure compatibility.
+
+## Assistant
+
+I’ll reproduce the readonly-array mutation, then trace how `foreach` binds array elements and applies qualifiers. I’ll add regression coverage for rejected bindings and valid qualified loops.
+
+## Activity
+
+    $ svn status -q; cat bugs/loop-element-changes-readonly-array.snl; rg -n 'foreach|for_each' grammar.y | tail -55; ls inputs/*foreach*
+    //--*- Java -*--
+    // Compiler tests
+    //
+    //
+    // Test readonly function parameters and loop iteration variables.
+    //
+    
+    use * from std;
+    
+    var m, n = new double[200], [ 10.0D, 20.0D, 30.0D ];
+    
+    function f( m : array of double ) : double
+    begin
+        var sum : double;
+        foreach var element in m do
+            sum += element
+        enddo;
+        return sum
+    end;
+    
+    . f( n );
+    
+    function f2( m : array of double ) : double
+    begin
+        var sum : double;
+        foreach var element in m do
+            sum += element;
+            element = 0; // TODO: Fix this, should not be allowed
+        enddo;
+    
+        return sum
+    end;
+    
+    . f2 ( n );
+    . n [0];
+    . n [1];
+    1850:    foreach_dnode( current, vars ) {
+    2557:        foreach_dnode( field, tnode_fields( tnode )) {
+    2606:    foreach_fixup( fixup, fixup_list ) {
+    2706:        foreach_dnode( retval_dnode, function_retvals ) {
+    3155:            foreach_reverse_dnode( arg, op_args ) {
+    3208:    foreach_dnode( arg, op_args ) {
+    5018:    foreach_reverse_dnode( formal_arg, function_args ) {
+    5057:    foreach_reverse_dnode( formal_arg, function_args ) {
+    5226:        foreach_reverse_dnode( varnode, argument_list ) {
+    6137:    foreach_dnode( arg, args ) {
+    6483:    foreach_fixup( f, forward_calls ) {
+    6595:    foreach_dnode( var_dnode, dnode_list ) {
+    6606:    foreach_dnode( var, lst ) {
+    6625:    foreach_dnode( var, variables ) {
+    6994:    foreach_dnode( loop, cc->loops ) {
+    7091:    foreach_dnode( arg, arg_list ) {
+    7641:    foreach_tlist( interface_node, interface_list ) {
+    7652:            foreach_dnode( method, methods ) {
+    7708:    foreach_tlist( interface_node, interface_list ) {
+    7751:    foreach_tnode_base_class( base, class_descr ) {
+    7753:    foreach_dnode( method, methods ) {
+    7770:        foreach_tlist( interface_node, interface_list ) {
+    7781:                foreach_dnode( method, methods ) {
+    7797:    foreach_dnode( method, methods ) {
+    7993:        foreach_dnode( identifier, *imported_identifiers ) {
+    8119:        foreach_dnode( identifier, *imported_identifiers ) {
+    8192:            foreach_dnode( identifier, *imported_identifiers ) {
+    8224:    foreach_dnode( param, module_params ) {
+    8386:    } /* foreach_dnode( param, module_params ) { ... */
+    10438:             foreach_reverse_dnode( var, lst ) {
+    10610:             foreach_reverse_dnode( var, lst ) {
+    14465:    foreach_dnode( closure_var, closure_var_list ) {
+    14494:    foreach_dnode( var, var_list ) {
+    14598:        foreach_reverse_dnode( var, closure_var_list ) {
+    14644:    foreach_reverse_dnode( var, closure_var_list ) {
+    15499:        foreach_dnode( field, field_list ) {
+    15548:        foreach_dnode( field, field_list ) {
+    15598:        foreach_dnode( field, field_list ) {
+    15648:        foreach_dnode( field, field_list ) {
+    16645:    foreach_dnode( arg, $2 ) {
+    16665:            foreach_dnode (param, $3) {
+    inputs/err-foreach001.snl
+    inputs/foreach001.snl
+    inputs/foreach002.snl
+    inputs/foreach003.snl
+    inputs/foreach004.snl
+    inputs/foreach005.snl
+    inputs/foreach006.snl
+    inputs/foreach007.snl
+    inputs/foreach008.snl
+    inputs/foreach009.snl
+    inputs/foreach010.snl
+    inputs/foreach011.snl
+    inputs/foreach012.snl
+    inputs/foreach013.snl
+    inputs/foreach014.snl
+    inputs/foreach015.snl
+    inputs/foreach016.snl
+    inputs/foreach017.snl
+    inputs/foreach018.snl
+    inputs/foreach019.snl
+    inputs/foreach020.snl
+    inputs/foreach021.snl
+    inputs/foreach022.snl
+    inputs/foreach023.snl
+    inputs/foreach024.snl
+    ✓ • 0ms
+
+## Activity
+
+    $ make CC=/usr/bin/gcc GCC=/usr/bin/gcc LD=/usr/bin/ld -j8 tests > /tmp/starta-loop-baseline.log 2>&1 && make failed >> /tmp/starta-loop-baseline.log 2>&1
+    ✓ • 335ms
+
+## Activity
+
+    $ ./sl bugs/loop-element-changes-readonly-array.snl -I modules -I . -G; rg -n '_FOREACH|loop_counter_var|DF_IS_.*(LOOP|REFERENCE)' grammar.y | tail -115; for f in inputs/{err-foreach001,foreach009,foreach010,foreach021,foreach022,foreach023,foreach024}.snl; do printf '%s\n' "$f"; cat "$f"; done
+    60
+    60
+    0
+    0
+    11130:    DNODE *volatile loop_counter_var = $3;
+    11139:        enode_append_to_dnode_keyword_flags(compiler->e_stack, loop_counter_var);
+    11143:            if( dnode_type( loop_counter_var ) == NULL ) {
+    11144:                dnode_append_type( loop_counter_var,
+    11147:            dnode_assign_offset( loop_counter_var,
+    11153:            shared_loop_counter = share_dnode( loop_counter_var );
+    11183:                ( compiler, loop_counter_var, &inner );
+    11188:            delete_dnode( loop_counter_var );
+    11195:    DNODE *loop_counter_var = $3;
+    11196:        dnode_set_flags( loop_counter_var, variable_keyword_flags );
+    11200:        if( dnode_has_flags(loop_counter_var, DF_IS_MUTABLE | DF_IS_UNALIASED | DF_IS_LOCAL) ) {
+    11210:                                                  loop_counter_var, px );
+    11228:        delete_dnode( loop_counter_var );
+    11337:    DNODE *volatile loop_counter_var = $4;
+    11346:        enode_append_to_dnode_keyword_flags(compiler->e_stack, loop_counter_var);
+    11350:            if( dnode_type( loop_counter_var ) == NULL ) {
+    11351:                dnode_append_type( loop_counter_var,
+    11354:            dnode_assign_offset( loop_counter_var,
+    11360:            shared_loop_counter = share_dnode( loop_counter_var );
+    11387:                ( compiler, loop_counter_var, &inner );
+    11390:            delete_dnode( loop_counter_var );
+    11399:    DNODE *loop_counter_var = $4;
+    11400:        dnode_set_flags( loop_counter_var, variable_keyword_flags );
+    11404:        if( dnode_has_flags(loop_counter_var, DF_IS_MUTABLE | DF_IS_UNALIASED | DF_IS_LOCAL) ) {
+    11414:                                                  loop_counter_var, px );
+    11427:        delete_dnode( loop_counter_var );
+    15376:        DNODE *volatile loop_counter_var = $4;
+    15382:        enode_append_to_dnode_keyword_flags(compiler->e_stack, loop_counter_var);
+    15385:            if( dnode_type( loop_counter_var ) == NULL ) {
+    15386:                dnode_append_type( loop_counter_var,
+    15389:            dnode_assign_offset( loop_counter_var,
+    15395:            compiler_vartab_insert_named_vars( compiler, &loop_counter_var, &inner );
+    15398:            delete_dnode( loop_counter_var );
+    15424:        DNODE *loop_counter_var = $4;
+    15440:            ( compiler, loop_counter_var, px );
+    inputs/err-foreach001.snl
+    //--*- Java -*--
+    // Compiler tests
+    //
+    
+    use * from std;
+    
+    ro var m = new llong[10];
+    
+    foreach e in m do
+        . e;
+        e ++;
+        e --;
+        e = 0;
+    enddo
+    inputs/foreach009.snl
+    # Compiler tests.
+    #
+    # Test 'foreach X in ARRAY' loops.
+    #
+    
+    use * from std;
+    
+    var a = [ 11, 3, 12, 74 ];
+    var i = 0;
+    readonly m = [ 3, 2, 1 ];
+    ro var s = new struct { int counter; int i; string name };
+    
+    foreach s.counter in a do
+        . i, s.counter;
+        s.counter ++;
+        i ++;
+    enddo
+    . "";
+    
+    foreach s.counter in a do
+        . i, s.counter;
+        i ++;
+    enddo
+    . "";
+    
+    . "=======================";
+    i = 0;
+    foreach m[0] in a do
+        . i, m[0];
+        m[0]++;
+        i ++;
+    enddo
+    . "";
+    
+    foreach m[0] in a do
+        . i, m[0];
+        i ++;
+    enddo
+    . "";
+    
+    . "=======================";
+    i = 0;
+    var int j;
+    
+    foreach j in a do
+        . i, j;
+        j ++;
+        i ++;
+    enddo
+    . "";
+    
+    foreach j in a do
+        . i, j;
+        i ++;
+    enddo
+    inputs/foreach010.snl
+    # Compiler tests.
+    #
+    # Test 'foreach X in ARRAY' loops.
+    #
+    
+    use * from std;
+    
+    var a = [ 11, 3, 12, 74 ];
+    var i = 0;
+    readonly var m = [ 3, 2, 1 ];
+    ro s = new struct { int counter; int i; string name };
+    
+    foreach s.counter in a do
+        . i, s.counter;
+        i ++;
+    enddo
+    . "";
+    
+    . "=======================";
+    i = 0;
+    foreach m[0] in a do
+        . i, m[0];
+        i ++;
+    enddo
+    . "";
+    
+    . "=======================";
+    i = 0;
+    var j = 0;
+    
+    foreach j in a do
+        . i, j;
+        i ++;
+    enddo
+    inputs/foreach021.snl
+    //--*- C -*--
+    
+    use std;
+    
+    var a = [ "vienas", "du" ];
+    var b = [ "eins", "zwei", "drei", "vier", "fünf" ];
+    
+    var l: string;
+    for ( l in a ) {
+        . l;
+        var count = 0;
+        var m: string;
+        for ( m in b ) {
+            . "   ", m;
+            count++;
+            if( count > 2 ) { break }
+        }
+        . "";
+    }
+    inputs/foreach022.snl
+    //--*- C -*--
+    
+    use std;
+    
+    var a = [ "vienas", "du" ];
+    var b = [ "eins", "zwei", "drei", "vier", "fünf" ];
+    
+    var l: string;
+    for ( l => a ) {
+        . l;
+        var count = 0;
+        var m: string;
+        for ( m in b ) {
+            . "   ", m;
+            count++;
+            if( count > 2 ) { break }
+        }
+        . "";
+    }
+    inputs/foreach023.snl
+    //--*- C -*--
+    
+    use std;
+    
+    var a = [ "vienas", "du" ];
+    var b = [ "eins", "zwei", "drei", "vier", "fünf" ];
+    
+    for ( var l => a ) {
+        . l;
+        var count = 0;
+        for ( var m in b ) {
+            . "   ", m;
+            count++;
+            if( count > 2 ) { break }
+        }
+        . "";
+    }
+    inputs/foreach024.snl
+    //--*- C -*--
+    
+    use std;
+    
+    var a = [ "vienas", "du" ];
+    var b = [ "eins", "zwei", "drei", "vier", "fünf" ];
+    
+    foreach ( var l => a ) {
+        . l;
+        var count = 0;
+        foreach ( var m in b ) {
+            . "   ", m;
+            count++;
+            if( count > 2 ) { break }
+        }
+        . "";
+    }
+    ✓ • 0ms
+
+## Activity
+
+    $ sed -n '10930,11480p' grammar.y; sed -n '15325,15450p' grammar.y; rg -n 'compiler_compile_for|compiler_compile_loop|FOREACH|FOR[A-Z]+|enode_append_to_dnode_keyword_flags|dnode_is.*reference' grammar.y enode.c dnode.h | tail -110
+        loop_body
+          {
+            compiler_fixup_here( compiler );
+        compiler_fixup_op_continue( compiler, px );
+        compiler_merge_top_thrcodes( compiler, px );
+        compiler_compile_jnz( compiler, compiler_pop_offset( compiler, px ), px );
+        compiler_fixup_op_break( compiler, px );
+        compiler_pop_loop( compiler );
+            compiler_end_subscope( compiler, px );
+          }
+    
+      | labeled_for '(' statement ';'
+          {
+              char *volatile loop_label =
+                  obtain_string_from_strpool( compiler->strpool, $1 );
+    
+              cexception_t inner;
+              cexception_guard( inner ) {
+                  compiler_push_loop( compiler, loop_label, 0, &inner );
+                  compiler_push_thrcode( compiler, &inner );
+              }
+              cexception_catch {
+                  freex( loop_label );
+                  cexception_reraise( inner, px );
+              }
+              freex( loop_label );
+          }
+        condition ';'
+          {
+        compiler_push_thrcode( compiler, px );
+          }
+        statement ')'
+          {
+            ssize_t zero = 0;
+        compiler_push_thrcode( compiler, px );
+            compiler_push_relative_fixup( compiler, px );
+        compiler_emit( compiler, px, "\tce\n", JMP, &zero );
+          }
+        loop_body
+          {
+        compiler_fixup_op_continue( compiler, px );
+        compiler_merge_top_thrcodes( compiler, px );
+    
+            compiler_fixup_here( compiler );
+        compiler_merge_top_thrcodes( compiler, px );
+    
+        compiler_compile_jnz( compiler, -compiler_code_length( compiler ) + 2, px );
+    
+        compiler_swap_thrcodes( compiler );
+        compiler_merge_top_thrcodes( compiler, px );
+        compiler_fixup_op_break( compiler, px );
+        compiler_pop_loop( compiler );
+        compiler_end_subscope( compiler, px );
+          }
+    
+      | labeled_for lvariable
+          {
+              char *volatile loop_label =
+                  obtain_string_from_strpool( compiler->strpool, $1 );
+    
+              cexception_t inner;
+              cexception_guard( inner ) {
+                  compiler_push_loop( compiler, loop_label, 2, &inner );
+                  dnode_set_flags( compiler->loops, DF_LOOP_HAS_VAL );
+                  compiler_compile_dup( compiler, &inner );
+              }
+              cexception_catch {
+                  freex( loop_label );
+                  cexception_reraise( inner, px );
+              }
+              freex( loop_label );
+          }
+        '=' expression
+          {
+            compiler_compile_sti( compiler, px );
+          }
+        _TO expression
+          {
+        compiler_compile_over( compiler, px );
+        compiler_compile_ldi( compiler, px );
+        compiler_compile_over( compiler, px );
+        if( compiler_test_top_types_are_identical( compiler, px )) {
+            compiler_compile_binop( compiler, ">", px );
+            compiler_push_relative_fixup( compiler, px );
+            compiler_compile_jnz( compiler, 0, px );
+        } else {
+            ssize_t zero = 0;
+            compiler_drop_top_expression( compiler );
+            compiler_drop_top_expression( compiler );
+            compiler_push_relative_fixup( compiler, px );
+            compiler_emit( compiler, px, "\tce\n", JMP, &zero );
+        }
+    
+            compiler_push_current_address( compiler, px );
+          }
+         loop_body
+          {
+        compiler_fixup_here( compiler );
+        compiler_fixup_op_continue( compiler, px );
+        compiler_compile_loop( compiler, compiler_pop_offset( compiler, px ), px );
+        compiler_fixup_op_break( compiler, px );
+        compiler_pop_loop( compiler );
+        compiler_end_subscope( compiler, px );
+          }
+    
+      | labeled_for variable_declaration_keyword for_variable_declaration
+          {
+              char *volatile loop_label =
+                  obtain_string_from_strpool( compiler->strpool, $1 );
+              dnode_flag_t variable_keyword_flags = $2;
+    
+              cexception_t inner;
+              cexception_guard( inner ) {
+                  dnode_set_flags( $3, variable_keyword_flags );
+                  compiler_push_loop( compiler, loop_label, 2, &inner );
+                  dnode_set_flags( compiler->loops, DF_LOOP_HAS_VAL );
+              }
+              cexception_catch {
+                  freex( loop_label );
+                  cexception_reraise( inner, px );
+              }
+              freex( loop_label );
+          }
+        '=' expression
+          {
+        DNODE *volatile loop_counter = $3;
+            DNODE *volatile shared_counter = NULL;
+    
+            cexception_t inner;
+            cexception_guard( inner ) {
+                if( dnode_type( loop_counter ) == NULL ) {
+                    dnode_append_type( loop_counter,
+                                       share_tnode( enode_type( compiler->e_stack )));
+                    dnode_assign_offset( loop_counter, &compiler->local_offset );
+                }
+                shared_counter = share_dnode( loop_counter );
+                compiler_vartab_insert_named_vars( compiler, &shared_counter,
+                                                   &inner );
+                compiler_compile_store_variable( compiler, loop_counter, &inner );
+                compiler_compile_load_variable_address( compiler, loop_counter, &inner );
+            }
+            cexception_catch {
+                delete_dnode( loop_counter );
+                delete_dnode( shared_counter );
+                cexception_reraise( inner, px );
+            }
+            $3 = NULL;
+            delete_dnode( loop_counter );
+            delete_dnode( shared_counter );
+          }
+        _TO expression
+          {
+        compiler_compile_over( compiler, px );
+        compiler_compile_ldi( compiler, px );
+        compiler_compile_over( compiler, px );
+        if( compiler_test_top_types_are_identical( compiler, px )) {
+            compiler_compile_binop( compiler, ">", px );
+            compiler_push_relative_fixup( compiler, px );
+            compiler_compile_jnz( compiler, 0, px );
+        } else {
+            ssize_t zero = 0;
+            compiler_drop_top_expression( compiler );
+            compiler_drop_top_expression( compiler );
+            compiler_push_relative_fixup( compiler, px );
+            compiler_emit( compiler, px, "\tce\n", JMP, &zero );
+        }
+    
+            compiler_push_current_address( compiler, px );
+          }
+         loop_body
+          {
+        compiler_fixup_here( compiler );
+        compiler_fixup_op_continue( compiler, px );
+        compiler_compile_loop( compiler, compiler_pop_offset( compiler, px ), px );
+        compiler_fixup_op_break( compiler, px );
+        compiler_pop_loop( compiler );
+        compiler_end_subscope( compiler, px );
+          }
+    
+      | labeled_for variable_declaration_keyword for_variable_declaration
+          {
+              char *volatile loop_label =
+                  obtain_string_from_strpool( compiler->strpool, $1 );
+              dnode_flag_t variable_keyword_flags = $2;
+    
+              cexception_t inner;
+              cexception_guard( inner ) {
+                  dnode_set_flags( $3, variable_keyword_flags );
+                  compiler_push_loop( compiler, loop_label,
+                                      /* ncounters = */ 1, &inner );
+                  dnode_set_flags( compiler->loops, DF_LOOP_HAS_VAL );
+              }
+              cexception_catch {
+                  freex( loop_label );
+                  cexception_reraise( inner, px );
+              }
+              freex( loop_label );
+          }
+        _IN expression
+          {
+        DNODE *volatile loop_counter_var = $3;
+        DNODE *volatile shared_loop_counter = NULL;
+            TNODE *aggregate_expression_type = enode_type( compiler->e_stack );
+            TNODE *element_type =
+                aggregate_expression_type ?
+                tnode_element_type( aggregate_expression_type ) : NULL;
+            ssize_t neg_element_size = -1;
+            ssize_t zero = 0;
+    
+            enode_append_to_dnode_keyword_flags(compiler->e_stack, loop_counter_var);
+    
+            /* stack now: ..., array_current_ptr */
+            if( element_type ) {
+                if( dnode_type( loop_counter_var ) == NULL ) {
+                    dnode_append_type( loop_counter_var,
+                                       share_tnode( element_type ));
+                }
+                dnode_assign_offset( loop_counter_var,
+                                     &compiler->local_offset );
+            }
+    
+            cexception_t inner;
+            cexception_guard( inner ) {
+                shared_loop_counter = share_dnode( loop_counter_var );
+                compiler_vartab_insert_named_vars( compiler, &shared_loop_counter,
+                                                   &inner );
+    
+                compiler_emit( compiler, &inner, "\tce\n", OFFSET, &neg_element_size );
+    
+                compiler_push_relative_fixup( compiler, &inner );
+                compiler_emit( compiler, &inner, "\tce\n", JMP, &zero );
+    
+                compiler_push_current_address( compiler, &inner );
+    
+                /* stack now: ..., array_current_ptr */
+                /* Store the current array element into the loop variable: */
+                compiler_compile_dup( compiler, &inner );
+                compiler_make_stack_top_element_type( compiler );
+                compiler_make_stack_top_addressof( compiler, &inner );
+                if( aggregate_expression_type &&
+                    tnode_kind( aggregate_expression_type ) == TK_ARRAY &&
+                    element_type &&
+                    tnode_kind( element_type ) != TK_PLACEHOLDER ) {
+                    compiler_compile_ldi( compiler, &inner );
+                    // fprintf(stderr, ">>>> compiled ..._ldi\n");
+                    // fprintf(stderr, ">>>> aggregate expression kind: %s\n", tnode_kind_name(aggregate_expression_type));
+                } else {
+                    compiler_emit( compiler, &inner, "\tc\n", GLDI );
+                    compiler_stack_top_dereference( compiler );
+                    // fprintf(stderr, ">>>> compiled ..._glti\n");
+                    // fprintf(stderr, ">>>> aggregate expression kind: %s\n", tnode_kind_name(aggregate_expression_type));
+                }
+                compiler_compile_variable_initialisation
+                    ( compiler, loop_counter_var, &inner );
+    
+            }
+            cexception_catch {
+                delete_dnode( shared_loop_counter );
+                delete_dnode( loop_counter_var );
+                cexception_reraise( inner, px );
+            }
+          }
+         loop_body
+          {
+        dnode_flag_t variable_keyword_flags = $2;
+        DNODE *loop_counter_var = $3;
+            dnode_set_flags( loop_counter_var, variable_keyword_flags );
+            /* stack now: ..., array_current_ptr */
+    
+            /* Store the the loop variable back into the current array element: */
+            if( dnode_has_flags(loop_counter_var, DF_IS_MUTABLE | DF_IS_UNALIASED | DF_IS_LOCAL) ) {
+                TNODE *aggregate_expression_type = enode_type( compiler->e_stack );
+                TNODE *element_type =
+                    aggregate_expression_type ?
+                    tnode_element_type( aggregate_expression_type ) : NULL;
+    
+                compiler_compile_dup( compiler, px );
+                compiler_make_stack_top_element_type( compiler );
+                compiler_make_stack_top_addressof( compiler, px );
+                compiler_compile_load_variable_value( compiler,
+                                                      loop_counter_var, px );
+                if( aggregate_expression_type &&
+                    tnode_kind( aggregate_expression_type ) == TK_ARRAY &&
+                    tnode_kind( element_type ) != TK_PLACEHOLDER
+                    ) {
+                    compiler_compile_sti( compiler, px );
+                    // fprintf(stderr, ">>>> compiled ..._sti\n");
+                    // fprintf(stderr, ">>>> aggregate expression kind: %s\n", tnode_kind_name(aggregate_expression_type));
+                } else {
+                    compiler_emit( compiler, px, "\tc\n", GSTI );
+                    compiler_drop_top_expression( compiler );
+                    compiler_drop_top_expression( compiler );
+                    // fprintf(stderr, ">>>> compiled ..._gsti\n");
+                    // fprintf(stderr, ">>>> aggregate expression kind: %s\n", tnode_kind_name(aggregate_expression_type));
+                }
+            }
+    
+            $3 = NULL;
+            delete_dnode( loop_counter_var );
+    
+        compiler_fixup_op_continue( compiler, px );
+            compiler_fixup_here( compiler );
+        compiler_compile_next( compiler, compiler_pop_offset( compiler, px ),
+                                   px );
+    
+        compiler_fixup_op_break( compiler, px );
+        compiler_pop_loop( compiler );
+        compiler_end_subscope( compiler, px );
+          }
+    
+      | labeled_for lvariable _IN
+          {
+              char *volatile loop_label =
+                  obtain_string_from_strpool( compiler->strpool, $1 );
+    
+              cexception_t inner;
+              cexception_guard( inner ) {
+                  compiler_push_loop( compiler, loop_label,
+                                      /* ncounters = */ 2, &inner );
+                  dnode_set_flags( compiler->loops, DF_LOOP_HAS_VAL );
+              }
+              cexception_catch {
+                  freex( loop_label );
+                  cexception_reraise( inner, px );
+              }
+              freex( loop_label );
+              /* stack now: ..., lvariable_address */
+          }
+        expression
+          {
+            // FIXME: need to detect if it's copy to root or copy to component
+            compiler_push_assignment_type(compiler, AT_COPY_TO_COMPONENT);
+            /* stack now:
+               ..., lvariable_address, array_last_ptr */
+            ssize_t neg_element_size = -1;
+            ssize_t zero = 0;
+    
+            /* stack now: ..., lvariable_address, array_current_ptr */
+    
+            compiler_emit( compiler, px, "\tce\n", OFFSET, &neg_element_size );
+    
+            compiler_push_relative_fixup( compiler, px );
+            compiler_emit( compiler, px, "\tce\n", JMP, &zero );
+    
+            /* The execution flow should return here after each iteration: */
+            compiler_push_current_address( compiler, px );
+    
+            /* stack now: ..., lvariable_address, array_current_ptr */
+            /* Store the current array element into the loop variable: */
+            compiler_compile_over( compiler, px );
+            compiler_compile_over( compiler, px );
+            compiler_make_stack_top_element_type( compiler );
+            compiler_make_stack_top_addressof( compiler, px );
+            compiler_compile_ldi( compiler, px );
+            compiler_compile_sti( compiler, px );
+            compiler_pop_assignment_type(compiler);
+          }
+         loop_body
+          {
+            /* stack now:
+               ..., lvariable_address, array_current_ptr */
+            ENODE *loop_var = compiler->e_stack; /* array_current_ptr */
+            loop_var = loop_var ? enode_next( loop_var ) : NULL; /* lvariable_address */
+    
+            if( loop_var && !enode_has_flags( loop_var, EF_IS_READONLY )) {
+                /* Store the current array element into the loop variable: */
+                /* stack now:
+                   ..., lvariable_address, array_current_ptr */
+                compiler_compile_over( compiler, px );
+                compiler_compile_over( compiler, px );
+                compiler_make_stack_top_element_type( compiler );
+                compiler_make_stack_top_addressof( compiler, px );
+                compiler_compile_swap( compiler, px );
+                compiler_compile_ldi( compiler, px );
+                compiler_compile_sti( compiler, px );
+            }
+    
+        compiler_fixup_op_continue( compiler, px );
+        compiler_fixup_here( compiler );
+        compiler_compile_next( compiler, compiler_pop_offset( compiler, px ),
+                                   px );
+    
+        compiler_fixup_op_break( compiler, px );
+        compiler_pop_loop( compiler );
+          }
+    
+      | labeled_for '(' variable_declaration_keyword for_variable_declaration
+          {
+              char *volatile loop_label =
+                  obtain_string_from_strpool( compiler->strpool, $1 );
+        dnode_flag_t variable_keyword_flags = $3;
+    
+            cexception_t inner;
+            cexception_guard( inner ) {
+                dnode_set_flags( $4, variable_keyword_flags );
+                compiler_push_loop( compiler, loop_label,
+                                    /* ncounters = */ 1, &inner );
+                dnode_set_flags( compiler->loops, DF_LOOP_HAS_VAL );
+            }
+            cexception_catch {
+                freex( loop_label );
+                cexception_reraise( inner, px );
+            }
+            freex( loop_label );
+          }
+        in_loop_separator expression ')'
+          {
+        DNODE *volatile loop_counter_var = $4;
+        DNODE *volatile shared_loop_counter = NULL;
+            TNODE *aggregate_expression_type = enode_type( compiler->e_stack );
+            TNODE *element_type =
+                aggregate_expression_type ?
+                tnode_element_type( aggregate_expression_type ) : NULL;
+            ssize_t neg_element_size = -1;
+            ssize_t zero = 0;
+    
+            enode_append_to_dnode_keyword_flags(compiler->e_stack, loop_counter_var);
+    
+            /* stack now: ..., array_current_ptr */
+            if( element_type ) {
+                if( dnode_type( loop_counter_var ) == NULL ) {
+                    dnode_append_type( loop_counter_var,
+                                       share_tnode( element_type ));
+                }
+                dnode_assign_offset( loop_counter_var,
+                                     &compiler->local_offset );
+            }
+    
+            cexception_t inner;
+            cexception_guard( inner ) {
+                shared_loop_counter = share_dnode( loop_counter_var );
+    
+                compiler_vartab_insert_named_vars( compiler, &shared_loop_counter,
+                                                   &inner );
+    
+                compiler_emit( compiler, &inner, "\tce\n", OFFSET,
+                               &neg_element_size );
+    
+                compiler_push_relative_fixup( compiler, &inner );
+                compiler_emit( compiler, &inner, "\tce\n", JMP, &zero );
+    
+                compiler_push_current_address( compiler, &inner );
+    
+                /* stack now: ..., array_current_ptr */
+                /* Store the current array element into the loop variable: */
+                compiler_compile_dup( compiler, &inner );
+                compiler_make_stack_top_element_type( compiler );
+                compiler_make_stack_top_addressof( compiler, &inner );
+                if( aggregate_expression_type &&
+                    tnode_kind( aggregate_expression_type ) == TK_ARRAY &&
+                    tnode_kind( element_type ) != TK_PLACEHOLDER ) {
+                    compiler_compile_ldi( compiler, &inner );
+                } else {
+                    compiler_emit( compiler, &inner, "\tc\n", GLDI );
+                    compiler_stack_top_dereference( compiler );
+                }
+                compiler_compile_variable_initialisation
+                    ( compiler, loop_counter_var, &inner );
+            }
+            cexception_catch {
+                delete_dnode( loop_counter_var );
+                delete_dnode( shared_loop_counter );
+                cexception_reraise( inner, px );
+            }
+            delete_dnode( shared_loop_counter );
+          }
+         loop_body
+          {
+            dnode_flag_t variable_keyword_flags = $3;
+        DNODE *loop_counter_var = $4;
+            dnode_set_flags( loop_counter_var, variable_keyword_flags );
+            /* stack now: ..., array_current_ptr */
+    
+            /* Store the the loop variable back into the current array element: */
+            if( dnode_has_flags(loop_counter_var, DF_IS_MUTABLE | DF_IS_UNALIASED | DF_IS_LOCAL) ) {
+                TNODE *aggregate_expression_type = enode_type( compiler->e_stack );
+                TNODE *element_type =
+                    aggregate_expression_type ?
+                    tnode_element_type( aggregate_expression_type ) : NULL;
+    
+                compiler_compile_dup( compiler, px );
+                compiler_make_stack_top_element_type( compiler );
+                compiler_make_stack_top_addressof( compiler, px );
+                compiler_compile_load_variable_value( compiler,
+                                                      loop_counter_var, px );
+                if( aggregate_expression_type &&
+                    tnode_kind( aggregate_expression_type ) == TK_ARRAY &&
+                    tnode_kind( element_type ) != TK_PLACEHOLDER ) {
+                    compiler_compile_sti( compiler, px );
+                } else {
+                    compiler_emit( compiler, px, "\tc\n", GSTI );
+                    compiler_drop_top_expression( compiler );
+                    compiler_drop_top_expression( compiler );
+                }
+            }
+    
+            $4 = NULL;
+            delete_dnode( loop_counter_var );
+    
+        compiler_fixup_op_continue( compiler, px );
+            compiler_fixup_here( compiler );
+        compiler_compile_next( compiler, compiler_pop_offset( compiler, px ),
+                                   px );
+    
+        compiler_fixup_op_break( compiler, px );
+        compiler_pop_loop( compiler );
+        compiler_end_subscope( compiler, px );
+          }
+    
+      | labeled_for '(' lvariable
+          {
+              char *loop_label =
+                  obtain_string_from_strpool( compiler->strpool, $1 );
+    
+              cexception_t inner;
+              cexception_guard( inner ) {
+                  compiler_push_loop( compiler, loop_label,
+                                      /* ncounters = */ 2, &inner );
+                  dnode_set_flags( compiler->loops, DF_LOOP_HAS_VAL );
+              }
+              cexception_catch {
+                  freex( loop_label );
+                  cexception_reraise( inner, px );
+              }
+              freex( loop_label );
+            /* stack now: ..., lvariable_address */
+          }
+        in_loop_separator expression ')'
+          {
+            /* stack now:
+               ..., lvariable_address, array_last_ptr */
+            ssize_t neg_element_size = -1;
+            ssize_t zero = 0;
+    
+            /* stack now: ..., lvariable_address, array_current_ptr */
+    
+            compiler_emit( compiler, px, "\tce\n", OFFSET, &neg_element_size );
+    
+            compiler_push_relative_fixup( compiler, px );
+            compiler_emit( compiler, px, "\tce\n", JMP, &zero );
+    
+            /* The execution flow should return here after each iteration: */
+            compiler_push_current_address( compiler, px );
+    
+            /* stack now: ..., lvariable_address, array_current_ptr */
+            /* Store the current array element into the loop variable: */
+            compiler_compile_over( compiler, px );
+            compiler_compile_over( compiler, px );
+            compiler_make_stack_top_element_type( compiler );
+            compiler_make_stack_top_addressof( compiler, px );
+            compiler_compile_ldi( compiler, px );
+                compiler_push_relative_fixup( compiler, px );
+                compiler_emit( compiler, px, "\tce\n", JMP, &zero );
+            }
+            compiler_emit( compiler, px, "\n" );
+            compiler_push_current_address( compiler, px );
+            compiler_merge_top_thrcodes( compiler, px );
+            /* ..., array, loop_counter_addr, loop_limit, element_expression */
+            compiler_emit( compiler, px, "\n" );
+    
+            /* Store array element:*/
+    
+            /* Runtime stack configuration at this point: */
+            /* ..., array, loop_counter_addr, loop_limit, expression_value */
+            compiler_compile_peek( compiler, 4, px );
+            /* ..., array, loop_counter_addr, loop_limit, expression_value, array */
+            compiler_compile_peek( compiler, 4, px );
+            /* ..., array, loop_counter_addr, loop_limit, expression_value,
+               array, loop_counter_addr */
+            compiler_compile_ldi( compiler, px );
+            /* ..., array, loop_counter_addr, loop_limit, expression_value,
+               array, loop_counter */
+            compiler_compile_address_of_indexed_element( compiler, px );
+            /* ..., array, loop_counter_addr, loop_limit, expression_value,
+               element_address */
+            compiler_compile_swap( compiler, px );
+            /* ..., array, loop_counter_addr, loop_limit,
+               element_address, expression_value */
+            compiler_compile_sti( compiler, px );
+            /* ..., array, loop_counter_addr, loop_limit */
+    
+            /* Finish the comprehension 'for' loop: */
+            compiler_fixup_here( compiler );
+            compiler_fixup_op_continue( compiler, px );
+            compiler_compile_loop( compiler, compiler_pop_offset( compiler, px ), px );
+            compiler_fixup_op_break( compiler, px );
+            compiler_pop_loop( compiler );
+            compiler_end_subscope( compiler, px );
+        }
+    
+      | '[' labeled_for variable_declaration_keyword for_variable_declaration
+        {
+            dnode_flag_t variable_keyword_flags = $3;
+            char *label = obtain_string_from_strpool( compiler->strpool, $2 );
+            dnode_set_flags( $4, variable_keyword_flags );
+        compiler_push_loop( compiler, /* loop_label = */ label,
+                                /* ncounters = */ 1, px );
+        dnode_set_flags( compiler->loops, DF_LOOP_HAS_VAL );
+            freex( label );
+        }
+        _IN expression ':'
+        {
+            DNODE *volatile loop_counter_var = $4;
+            TNODE *aggregate_expression_type = enode_type( compiler->e_stack );
+            TNODE *element_type =
+                aggregate_expression_type ?
+                tnode_element_type( aggregate_expression_type ) : NULL;
+    
+            enode_append_to_dnode_keyword_flags(compiler->e_stack, loop_counter_var);
+    
+            if( element_type ) {
+                if( dnode_type( loop_counter_var ) == NULL ) {
+                    dnode_append_type( loop_counter_var,
+                                       share_tnode( element_type ));
+                }
+                dnode_assign_offset( loop_counter_var,
+                                     &compiler->local_offset );
+            }
+    
+            cexception_t inner;
+            cexception_guard( inner ) {
+                compiler_vartab_insert_named_vars( compiler, &loop_counter_var, &inner );
+            }
+            cexception_catch {
+                delete_dnode( loop_counter_var );
+                cexception_reraise( inner, px );
+            }
+            /* stack now: ..., array_current_ptr == array */
+            compiler_push_thrcode( compiler, px );
+        }
+        expression ']'
+        {
+            /* Compile array allocation: */
+            compiler_swap_thrcodes( compiler );
+            compiler_compile_dup( compiler, px );
+            compiler_emit( compiler, px, "\tc\n", CLONE );
+            /* ..., array_last_ptr == array, new_array */
+            compiler_compile_swap( compiler, px );
+            /* ..., new_array, array_last_ptr == array */
+    
+            /* Will return here in the next loop iteration: */
+            /* stack now: ..., new_array, array_current_ptr == array */
+            compiler_push_current_address( compiler, px );
+    
+            /* Store the current array element into the loop variable: */
+            /* stack now: ..., new_array, array_current_ptr */
+            compiler_compile_dup( compiler, px );
+            compiler_make_stack_top_element_type( compiler );
+            compiler_make_stack_top_addressof( compiler, px );
+    
+            DNODE *loop_counter_var = $4;
+            TNODE *aggregate_expression_type = enode_type( compiler->e_stack );
+            TNODE *element_type =
+                aggregate_expression_type ?
+                tnode_element_type( aggregate_expression_type ) : NULL;
+    
+            if( aggregate_expression_type &&
+                tnode_kind( aggregate_expression_type ) == TK_ARRAY &&
+                element_type &&
+                tnode_kind( element_type ) != TK_PLACEHOLDER ) {
+                compiler_compile_ldi( compiler, px );
+            } else {
+                compiler_emit( compiler, px, "\tc\n", GLDI );
+                compiler_stack_top_dereference( compiler );
+            }
+            compiler_compile_variable_initialisation
+                ( compiler, loop_counter_var, px );
+    
+            compiler_emit( compiler, px, "\n" );
+            /* ..., new_array, array_last_ptr */
+    
+            compiler_merge_top_thrcodes( compiler, px );
+            /* ..., new_array, array_last_ptr, expression */
+    
+            /* Store a new array element: */
+            compiler_compile_peek( compiler, 3, px );
+            compiler_make_stack_top_element_type( compiler );
+    enode.c:398:void enode_append_to_dnode_keyword_flags( ENODE *enode, DNODE *dnode )
+    grammar.y:4174:static int compiler_dnode_is_reference( COMPILER *cc, DNODE *dnode )
+    grammar.y:4471:static void compiler_compile_loop( COMPILER *c,
+    grammar.y:5067:            if(nret_vals > 0 && compiler_dnode_is_reference(cc, ret_vals)){
+    grammar.y:6047:    tnode_reset_flags( tnode, TF_IS_FORWARD );
+    grammar.y:8593:%token _FORWARD
+    grammar.y:11029:    compiler_compile_loop( compiler, compiler_pop_offset( compiler, px ), px );
+    grammar.y:11103:    compiler_compile_loop( compiler, compiler_pop_offset( compiler, px ), px );
+    grammar.y:11139:        enode_append_to_dnode_keyword_flags(compiler->e_stack, loop_counter_var);
+    grammar.y:11346:        enode_append_to_dnode_keyword_flags(compiler->e_stack, loop_counter_var);
+    grammar.y:11891:          tnode_set_flags( tnode, TF_IS_FORWARD );
+    grammar.y:12983:        tnode_set_flags( tnode, TF_IS_FORWARD );
+    grammar.y:13042:        tnode_set_flags( tnode, TF_IS_FORWARD );
+    grammar.y:13102:        tnode_set_flags( tnode, TF_IS_FORWARD );
+    grammar.y:15179:         compiler_compile_loop( compiler, compiler_pop_offset( compiler, px ), px );
+    grammar.y:15358:        compiler_compile_loop( compiler, compiler_pop_offset( compiler, px ), px );
+    grammar.y:15382:        enode_append_to_dnode_keyword_flags(compiler->e_stack, loop_counter_var);
+    grammar.y:16266:       if( compiler_dnode_is_reference( compiler, $1 )) {
+    grammar.y:16304:          if( compiler_dnode_is_reference( compiler, var_dnode )) {
+    grammar.y:16346:      if( compiler_dnode_is_reference( compiler, $1 )) {
+    grammar.y:16371:       if( compiler_dnode_is_reference( compiler, variable )) {
+    grammar.y:17509:  | _FORWARD function_header
+    ✓ • 419ms
+
+## Activity
+
+    $ sed -n '11445,11508p;3910,3975p;372,448p' enode.c grammar.y | head -220; sed -n '11440,11515p;3910,3975p;10722,10762p' grammar.y; rg -n '(_FOR|foreach|for \()' inputs/foreach*.snl | head -160; rg -n 'compiler_compile_variable_initialisation|new_enode_varaddr_expr|labeled_for\b' grammar.y enode.c | head -35
+    void enode_apply_array_element_qualifier( ENODE *enode, dnode_flag_t qualifier )
+    {
+        if( !enode ) return;
+    
+        int writable = !enode_has_flags( enode, EF_IS_READONLY | EF_IS_IMMUTABLE |
+                                                EF_IS_READLOCAL );
+        enode_reset_flags( enode, EF_IS_REPLACEABLE_IMMUTABLE_SLOT );
+        if( writable || qualifier == DF_IS_IMMUTABLE ) {
+            enode_apply_keyword( enode, qualifier );
+        }
+        if( writable && qualifier == DF_IS_IMMUTABLE ) {
+            enode_set_flags( enode, EF_IS_REPLACEABLE_IMMUTABLE_SLOT );
+        }
+    }
+    
+    void enode_reset_all_keyword_flags( ENODE *enode ) {
+        enode_flag_t keyword_flags =
+            EF_IS_READONLY |
+            EF_IS_IMMUTABLE |
+            EF_IS_UNALIASED |
+            EF_IS_LOCAL |
+            EF_IS_READLOCAL |
+            EF_IS_MUTABLE;
+        enode_reset_flags( enode, keyword_flags );
+    }
+    
+    void enode_append_to_dnode_keyword_flags( ENODE *enode, DNODE *dnode )
+    {
+        assert( enode );
+        assert( dnode );
+        if( enode_has_flags( enode, EF_IS_READONLY )) {
+            enode_reset_all_keyword_flags(enode);
+            dnode_set_flags( dnode, DF_IS_READONLY );
+        }
+        if( enode_has_flags( enode, EF_IS_IMMUTABLE )) {
+            enode_reset_all_keyword_flags(enode);
+            dnode_set_flags( dnode, DF_IS_IMMUTABLE );
+        }
+        if( enode_has_flags( enode, EF_IS_UNALIASED )) {
+            enode_reset_all_keyword_flags(enode);
+            dnode_set_flags( dnode, DF_IS_UNALIASED );
+        }
+        if( enode_has_flags( enode, EF_IS_LOCAL )) {
+            enode_reset_all_keyword_flags(enode);
+            dnode_set_flags( dnode, DF_IS_LOCAL );
+        }
+        if( enode_has_flags( enode, EF_IS_READLOCAL )) {
+            enode_reset_all_keyword_flags(enode);
+            dnode_set_flags( dnode, DF_IS_READLOCAL );
+        }
+        if( enode_has_flags( enode, EF_IS_MUTABLE )) {
+            dnode_set_flags( dnode, DF_IS_MUTABLE );
+        }
+    }
+    
+    void enode_append_enode_keyword_flags( ENODE *target, ENODE *source )
+    {
+        assert( target );
+        assert( source );
+        if( enode_has_flags( source, EF_IS_READONLY )) {
+            enode_reset_all_keyword_flags(target);
+            enode_set_flags( target, EF_IS_READONLY );
+        }
+        if( enode_has_flags( source, EF_IS_IMMUTABLE )) {
+            enode_reset_all_keyword_flags(target);
+            enode_set_flags( target, EF_IS_IMMUTABLE );
+        }
+        if( enode_has_flags( source, EF_IS_UNALIASED )) {
+            enode_reset_all_keyword_flags(target);
+            enode_set_flags( target, EF_IS_UNALIASED );
+        }
+        if( enode_has_flags( source, EF_IS_LOCAL )) {
+            enode_reset_all_keyword_flags(target);
+            enode_set_flags( target, EF_IS_LOCAL );
+        }
+        if( enode_has_flags( source, EF_IS_READLOCAL )) {
+            enode_reset_all_keyword_flags(target);
+            return 1;
+        }
+        }
+    }
+    
+    static int compiler_test_top_types_are_assignment_compatible(
+        COMPILER *cc,
+        cexception_t *ex )
+    {
+        ENODE * expr1 = NULL, * expr2 = NULL;
+    
+        assert( cc );
+    
+        expr1 = cc->e_stack;
+        expr2 = expr1 ? enode_next( expr1 ) : NULL;
+    
+        if( !expr1 || !expr2 ) {
+        return 0;
+        } else {
+        TNODE *type1 = enode_type( expr1 );
+        TNODE *type2 = enode_type( expr2 );
+    
+        if( !tnode_types_are_assignment_compatible
+                ( type1, type2, NULL /* generic type table */,
+                  NULL /* msg */, 0 /* msglen */, ex )) {
+            return 0;
+        } else {
+            return 1;
+        }
+        }
+    }
+    
+    static int compiler_test_top_types_are_readonly_compatible_for_copy(
+        COMPILER *cc,
+        cexception_t *ex )
+    {
+        ENODE * expr1 = NULL, * expr2 = NULL;
+    
+        assert( cc );
+    
+        expr1 = cc->e_stack;
+        expr2 = expr1 ? enode_next( expr1 ) : NULL;
+    
+        if( !expr1 || !expr2 ) {
+        return 0;
+        } else {
+            TNODE *tnode2 = enode_type( expr2 );
+        if( enode_has_flags( expr2, EF_IS_READONLY ) ||
+                ( tnode2 && tnode_is_immutable( tnode2 ))) {
+            return 0;
+        } else {
+                return 1;
+        }
+        }
+    }
+    
+    static int compiler_check_top_2_expressions_are_identical( COMPILER *cc,
+                                   char *binop_name,
+                                   cexception_t *ex )
+    {
+        ENODE * volatile expr1 = NULL, * volatile expr2 = NULL;
+    
+        assert( cc );
+    
+        expr1 = cc->e_stack;
+        expr2 = expr1 ? enode_next( expr1 ) : NULL;
+            compiler_emit( compiler, px, "\tce\n", JMP, &zero );
+            compiler_swap_fixups( compiler );
+            compiler_fixup_here( compiler );
+          }
+        otherwise_branch
+          {
+            compiler_fixup_here( compiler );
+          }
+    
+      | opt_label _WHILE
+          {
+          ssize_t zero = 0;
+              char *volatile loop_label =
+                  obtain_string_from_strpool( compiler->strpool, $1 );
+    
+              cexception_t inner;
+              cexception_guard( inner ) {
+                  compiler_begin_subscope( compiler, &inner );
+                  compiler_push_loop( compiler, loop_label, 0, &inner );
+                  compiler_push_relative_fixup( compiler, &inner );
+                  compiler_emit( compiler, &inner, "\tce\n", JMP, &zero );
+                  compiler_push_current_address( compiler, &inner );
+                  compiler_push_thrcode( compiler, &inner );
+              }
+              cexception_catch {
+                  freex( loop_label );
+                  cexception_reraise( inner, px );
+              }
+              freex( loop_label );
+          }
+        condition
+          {
+        compiler_swap_thrcodes( compiler );
+          }
+        loop_body
+          {
+            compiler_fixup_here( compiler );
+        compiler_fixup_op_continue( compiler, px );
+        compiler_merge_top_thrcodes( compiler, px );
+        compiler_compile_jnz( compiler, compiler_pop_offset( compiler, px ), px );
+        compiler_fixup_op_break( compiler, px );
+        compiler_pop_loop( compiler );
+            compiler_end_subscope( compiler, px );
+          }
+    
+      | labeled_for '(' statement ';'
+          {
+              char *volatile loop_label =
+                  obtain_string_from_strpool( compiler->strpool, $1 );
+    
+              cexception_t inner;
+              cexception_guard( inner ) {
+                  compiler_push_loop( compiler, loop_label, 0, &inner );
+                  compiler_push_thrcode( compiler, &inner );
+              }
+              cexception_catch {
+                  freex( loop_label );
+                  cexception_reraise( inner, px );
+              }
+              freex( loop_label );
+          }
+        condition ';'
+          {
+        compiler_push_thrcode( compiler, px );
+                char *dst_name = var_type ? tnode_name( var_type ) : NULL;
+                if( expr_type && dst_name &&
+                    compiler_lookup_conversion( cc, var_type, expr_type )) {
+                    compiler_compile_named_type_conversion( cc, dst_name, ex );
+                    expr = cc->e_stack;
+                    expr_type = enode_type( expr );
+                } else {
+                    if( var_name ) {
+                        if( msg[0] ) {
+                            yyerrorf( "incompatible types for assignment to "
+                                    "variable '%s' - %s", var_name, msg );
+                        } else {
+                            yyerrorf( "incompatible types for assignment to "
+                                    "variable '%s'", var_name );
+                        }
+                    } else {
+                        if( msg[0] ) {
+                            yyerrorf( "incompatible types for assignment to "
+                                    "variable - %s", msg );
+                        } else {
+                            yyerrorf( "incompatible types for assignment to "
+                                    "variable" );
+                        }
+                    }
+                    has_errors = 1;
+                }
+            }
+            if( variable ) {
+                assignment_type_t assignment_type = compiler_get_last_assignment_type(cc);
+                check_assignment_allowed_with_keywords_to_root(cc, expr, variable, assignment_type);
+            }
+    
+            if(!has_errors){
+                compiler_emit_st( cc, expr_type, var_name, var_offset, var_scope, ex );
+            }
+    
+            delete_typetab( generic_types );
+            compiler_drop_top_expression( cc );
+        }
+    }
+    
+    static void compiler_compile_variable_assignment( COMPILER *cc,
+                                                      DNODE *variable,
+                                                      cexception_t *ex )
+    {
+        compiler_compile_variable_assignment_or_init(
+            cc, variable, ex );
+    }
+    
+    static void compiler_compile_variable_initialisation( COMPILER *cc,
+                                                          DNODE *variable,
+                                                          cexception_t *ex )
+    {
+        compiler_compile_variable_assignment_or_init(
+            cc, variable, ex );
+    }
+    
+    static void compiler_compile_store_variable( COMPILER *cc,
+                                                 DNODE *varnode,
+                                                 cexception_t *ex )
+    {
+        if( varnode ) {
+            compiler_compile_variable_assignment( cc, varnode, ex );
+        } else {
+            compiler_emit( cc, ex, "\tcNN\n", ST, "???", "???" );
+        }
+      : identifier ':' var_type_description
+          {
+              if( tnode_kind($3) == TK_NOMINAL ) {
+                  yyerrorf("cannot declare 'for' loop variable '%s' "
+                           "of a nominal type '%s'",
+                           dnode_name($1), tnode_name($3));
+              }
+          dnode_append_type( $1, $3 );
+          dnode_assign_offset( $1, &compiler->local_offset );
+          $$ = $1;
+          }
+      | var_type_description identifier
+          {
+              if( tnode_kind($1) == TK_NOMINAL ) {
+                  yyerrorf("cannot declare 'for' loop variable '%s' "
+                           "of a nominal type '%s'",
+                           dnode_name($2), tnode_name($1));
+              }
+          dnode_append_type( $2, $1 );
+          dnode_assign_offset( $2, &compiler->local_offset );
+          $$ = $2;
+          }
+      | identifier
+          {
+          $$ = $1;
+          }
+      ;
+    
+    elsif_condition
+      : _ELSIF /* expression */ {} condition
+          {
+            compiler_push_relative_fixup( compiler, px );
+        compiler_compile_jz( compiler, 0, px );
+          }
+      ;
+    
+    elsif_statement
+      : elsif_condition _THEN statement_list _ENDIF
+        {
+            compiler_fixup_here( compiler );
+        }
+          {
+              char *loop_label =
+                  obtain_string_from_strpool( compiler->strpool, $1 );
+    
+              cexception_t inner;
+              cexception_guard( inner ) {
+                  compiler_push_loop( compiler, loop_label,
+                                      /* ncounters = */ 2, &inner );
+                  dnode_set_flags( compiler->loops, DF_LOOP_HAS_VAL );
+              }
+              cexception_catch {
+                  freex( loop_label );
+                  cexception_reraise( inner, px );
+              }
+              freex( loop_label );
+            /* stack now: ..., lvariable_address */
+          }
+        in_loop_separator expression ')'
+          {
+            /* stack now:
+               ..., lvariable_address, array_last_ptr */
+            ssize_t neg_element_size = -1;
+            ssize_t zero = 0;
+    
+            /* stack now: ..., lvariable_address, array_current_ptr */
+    
+            compiler_emit( compiler, px, "\tce\n", OFFSET, &neg_element_size );
+    
+            compiler_push_relative_fixup( compiler, px );
+            compiler_emit( compiler, px, "\tce\n", JMP, &zero );
+    
+            /* The execution flow should return here after each iteration: */
+            compiler_push_current_address( compiler, px );
+    
+            /* stack now: ..., lvariable_address, array_current_ptr */
+            /* Store the current array element into the loop variable: */
+            compiler_compile_over( compiler, px );
+            compiler_compile_over( compiler, px );
+            compiler_make_stack_top_element_type( compiler );
+            compiler_make_stack_top_addressof( compiler, px );
+            compiler_compile_ldi( compiler, px );
+            compiler_compile_sti( compiler, px );
+            compiler_end_subscope( compiler, px );
+          }
+         loop_body
+          {
+            /* stack now:
+               ..., lvariable_address, array_current_ptr */
+            ENODE *loop_var = compiler->e_stack; /* array_current_ptr */
+            loop_var = loop_var ? enode_next( loop_var ) : NULL; /* lvariable_address */
+    
+            if( loop_var && !enode_has_flags( loop_var, EF_IS_READONLY )) {
+                /* Store the current array element into the loop variable: */
+                /* stack now:
+                   ..., lvariable_address, array_current_ptr */
+                compiler_compile_over( compiler, px );
+                compiler_compile_over( compiler, px );
+                compiler_make_stack_top_element_type( compiler );
+                compiler_make_stack_top_addressof( compiler, px );
+                compiler_compile_swap( compiler, px );
+                compiler_compile_ldi( compiler, px );
+                compiler_compile_sti( compiler, px );
+            }
+    
+        compiler_fixup_op_continue( compiler, px );
+        compiler_fixup_here( compiler );
+        compiler_compile_next( compiler, compiler_pop_offset( compiler, px ),
+                                   px );
+    
+        compiler_fixup_op_break( compiler, px );
+        compiler_pop_loop( compiler );
+          }
+    
+      | _TRY
+          {
+        cexception_t inner;
+    inputs/foreach008.snl:3:# Test 'foreach X in ARRAY' loops.
+    inputs/foreach008.snl:13:foreach s.counter in a do
+    inputs/foreach008.snl:20:foreach s.counter in a do
+    inputs/foreach008.snl:28:foreach m[0] in a do
+    inputs/foreach008.snl:35:foreach m[0] in a do
+    inputs/foreach008.snl:45:foreach j in a do
+    inputs/foreach008.snl:52:foreach j in a do
+    inputs/foreach024.snl:8:foreach ( var l => a ) {
+    inputs/foreach024.snl:11:    foreach ( var m in b ) {
+    inputs/foreach023.snl:8:for ( var l => a ) {
+    inputs/foreach023.snl:11:    for ( var m in b ) {
+    inputs/foreach022.snl:9:for ( l => a ) {
+    inputs/foreach022.snl:13:    for ( m in b ) {
+    inputs/foreach013.snl:15:for ( var e in m ) {
+    inputs/foreach021.snl:9:for ( l in a ) {
+    inputs/foreach021.snl:13:    for ( m in b ) {
+    inputs/foreach005.snl:3:# Test 'foreach var X in ARRAY' loops.
+    inputs/foreach005.snl:11:foreach var m in a do
+    inputs/foreach005.snl:20:foreach var m in a do
+    inputs/foreach005.snl:29:foreach var m in [ 1.1, 2.3, 4.8, 5 float ] do
+    inputs/foreach012.snl:2:# Test 'foreach' loops with references.
+    inputs/foreach012.snl:13:foreach m in mm do
+    inputs/foreach012.snl:16:    foreach x in m do
+    inputs/foreach004.snl:3:# Test 'foreach X in ARRAY' loops.
+    inputs/foreach004.snl:13:foreach s.counter in a do
+    inputs/foreach004.snl:19:foreach s.counter in a do
+    inputs/foreach004.snl:25:foreach m[0] in a do
+    inputs/foreach004.snl:33:foreach j in a do
+    inputs/foreach011.snl:2:# Test 'foreach' loops with references.
+    inputs/foreach011.snl:10:foreach var m in mm do
+    inputs/foreach011.snl:13:    foreach var x in m do
+    inputs/foreach003.snl:3:# Test 'foreach X in ARRAY' loops.
+    inputs/foreach003.snl:13:foreach s.counter in a do
+    inputs/foreach003.snl:19:foreach s.counter in a do
+    inputs/foreach003.snl:25:foreach m[0] in a do
+    inputs/foreach003.snl:33:foreach j in a do
+    inputs/foreach010.snl:3:# Test 'foreach X in ARRAY' loops.
+    inputs/foreach010.snl:13:foreach s.counter in a do
+    inputs/foreach010.snl:21:foreach m[0] in a do
+    inputs/foreach010.snl:31:foreach j in a do
+    inputs/foreach018.snl:8:for ( var l in b ) do
+    inputs/foreach018.snl:13:for ( var l => b ) do
+    inputs/foreach002.snl:3:# Test 'foreach var X in ARRAY' loops.
+    inputs/foreach002.snl:11:foreach readonly m in a do
+    inputs/foreach009.snl:3:# Test 'foreach X in ARRAY' loops.
+    inputs/foreach009.snl:13:foreach s.counter in a do
+    inputs/foreach009.snl:20:foreach s.counter in a do
+    inputs/foreach009.snl:28:foreach m[0] in a do
+    inputs/foreach009.snl:35:foreach m[0] in a do
+    inputs/foreach009.snl:45:foreach j in a do
+    inputs/foreach009.snl:52:foreach j in a do
+    inputs/foreach017.snl:10:for ( l in b ) do
+    inputs/foreach017.snl:15:for ( l => b ) do
+    inputs/foreach001.snl:3:# Test 'foreach var X in ARRAY' loops.
+    inputs/foreach001.snl:11:foreach var m in a do
+    inputs/foreach001.snl:20:foreach var m in a do
+    inputs/foreach001.snl:29:foreach var m in [ 1.1, 2.3, 4.8, 5 float ] do
+    inputs/foreach007.snl:3:# Test 'foreach var X in ARRAY' loops.
+    inputs/foreach007.snl:11:foreach var short m in a do
+    inputs/foreach007.snl:20:foreach var m : long in a do
+    inputs/foreach007.snl:29:foreach var m : int in [ 1.1, 2.3, 4.8, 5 float ] do
+    inputs/foreach006.snl:3:# Test 'foreach var X in ARRAY' loops.
+    inputs/foreach006.snl:11:foreach var int m in a do
+    inputs/foreach006.snl:20:foreach var m : int in a do
+    inputs/foreach006.snl:29:foreach readonly m : double in [ 1.1, 2.3, 4.8, 5 float ] do
+    enode.c:457:ENODE *new_enode_varaddr_expr( DNODE *var_dnode, cexception_t *ex )
+    grammar.y:3959:static void compiler_compile_variable_initialisation( COMPILER *cc,
+    grammar.y:3983:        compiler_compile_variable_initialisation( cc, varnode, ex );
+    grammar.y:4952:        new_enode_varaddr_expr( var_dnode, ex ) : NULL;
+    grammar.y:6600:static void compiler_compile_variable_initialisations( COMPILER *cc,
+    grammar.y:8696:%type <si>      labeled_for
+    grammar.y:10496:            compiler_compile_variable_initialisations( compiler,
+    grammar.y:10832:labeled_for
+    grammar.y:10941:  | labeled_for '(' statement ';'
+    grammar.y:10985:  | labeled_for lvariable
+    grammar.y:11035:  | labeled_for variable_declaration_keyword for_variable_declaration
+    grammar.y:11109:  | labeled_for variable_declaration_keyword for_variable_declaration
+    grammar.y:11182:            compiler_compile_variable_initialisation
+    grammar.y:11240:  | labeled_for lvariable _IN
+    grammar.y:11316:  | labeled_for '(' variable_declaration_keyword for_variable_declaration
+    grammar.y:11386:            compiler_compile_variable_initialisation
+    grammar.y:11439:  | labeled_for '(' lvariable
+    grammar.y:15090:  | '[' labeled_for lvariable
+    grammar.y:15185:| '[' labeled_for lvariable
+    grammar.y:15252:  | '[' labeled_for variable_declaration_keyword for_variable_declaration
+    grammar.y:15364:  | '[' labeled_for variable_declaration_keyword for_variable_declaration
+    grammar.y:15439:        compiler_compile_variable_initialisation
+    grammar.y:15474:  | '[' expression ':' labeled_for variable_declaration_keyword for_variable_declaration _IN
+    ✓ • 0ms
+
+## Activity
+
+    $ sed -n '15448,15502p;10829,10855p;4210,4265p;4945,4972p' grammar.y; for f in inputs/foreach{011,012,013,017,018}.snl; do cat "$f"; done; sed -n '445,475p' enode.c; rg -n 'DF_IS_READONLY|DF_IS_IMMUTABLE' grammar.y | rg '99|100|13[0-9][0-9][0-9]'
+    {
+        ssize_t i;
+        ENODE *expr = cc->e_stack;
+    
+        for( i = 0; i < drop_retvals && expr; i++ ) {
+        TNODE *expr_type = enode_type( expr );
+    
+        if( expr_type && tnode_is_reference( expr_type )) {
+            return 1;
+        }
+        expr = enode_next( expr );
+        }
+    
+        return 0;
+    }
+    
+    static void compiler_compile_drop( COMPILER *cc, cexception_t *ex )
+    {
+        if( compiler_stack_top_is_reference( cc )) {
+        compiler_emit( cc, ex, "\tc\n", PDROP );
+        } else {
+        compiler_emit( cc, ex, "\tc\n", DROP );
+        }
+        compiler_drop_top_expression( cc );
+    }
+    
+    static void compiler_compile_dropn( COMPILER *cc,
+                     ssize_t drop_values,
+                     cexception_t *ex )
+    {
+        ssize_t i;
+    
+        if( compiler_stack_top_has_references( cc, drop_values )) {
+        compiler_emit( cc, ex, "\tce\n", PDROPN, &drop_values );
+        } else {
+        compiler_emit( cc, ex, "\tce\n", DROPN, &drop_values );
+        }
+        for( i = 0; i < drop_values; i ++ ) {
+        compiler_drop_top_expression( cc );
+        }
+    }
+    
+    static void compiler_compile_swap( COMPILER *cc, cexception_t *ex )
+    {
+        ENODE *expr1 = enode_list_pop( &cc->e_stack );
+        ENODE *expr2 = enode_list_pop( &cc->e_stack );
+    
+        if( !expr1 || !expr2 ) {
+        yyerrorf( "not enough values on the stack for SWAP" );
+        }
+    
+        enode_list_push( &cc->e_stack, expr1 );
+        enode_list_push( &cc->e_stack, expr2 );
+    
+        compiler_emit( cc, ex, "\tc\n", SWAP );
+    }
+    static void compiler_push_varaddr_expr( COMPILER *cc,
+                                            char *variable_name,
+                                            cexception_t *ex )
+    {
+        DNODE *var_dnode = compiler_lookup_dnode( cc, NULL /* module_name */,
+                                                  variable_name, "variable" );
+        ENODE *arg = var_dnode ?
+            new_enode_varaddr_expr( var_dnode, ex ) : NULL;
+        if( arg ) {
+            share_dnode( var_dnode );
+            enode_list_push( &cc->e_stack, arg );
+        } else {
+            compiler_push_error_type( cc, ex );
+        }
+    }
+    
+    static type_kind_t compiler_stack_top_type_kind( COMPILER *cc )
+    {
+        ENODE *top_expr = cc->e_stack;
+        TNODE *top_type = top_expr ? enode_type( cc->e_stack ) : NULL;
+    
+        if( top_type ) {
+        return tnode_kind( top_type );
+        } else {
+        return TK_NONE;
+        }
+    }
+    
+          }
+    ;
+    
+    labeled_for
+    : opt_label _FOR
+          {
+        compiler_begin_subscope( compiler, px );
+            $$ = $1;
+          }
+    ;
+    
+    in_loop_separator : __THICK_ARROW | _IN ;
+    
+    control_statement
+      : if_condition _THEN statement_list _ENDIF
+          {
+            compiler_fixup_here( compiler );
+          }
+    
+      | if_condition _THEN statement_list
+          {
+        ssize_t zero = 0;
+            compiler_push_relative_fixup( compiler, px );
+            compiler_emit( compiler, px, "\tce\n", JMP, &zero );
+            compiler_swap_fixups( compiler );
+            compiler_fixup_here( compiler );
+          }
+            /* Store a new array element: */
+            compiler_compile_peek( compiler, 3, px );
+            compiler_make_stack_top_element_type( compiler );
+            compiler_make_stack_top_addressof( compiler, px );
+            compiler_compile_swap( compiler, px );
+            compiler_compile_sti( compiler, px );
+            /* ..., new_array, array_last_ptr */
+            /* Advance the target array pointer: */
+            compiler_compile_swap( compiler, px );
+            /* ..., lvariable_address, array_last_ptr, new_array */
+            compiler_emit( compiler, px, "\tcIc\n", LDC, 1, INDEX );
+            compiler_compile_swap( compiler, px );
+            /* ..., new_array, array_last_ptr */
+    
+            /* Finish the comprehension 'for' loop: */
+            // compiler_fixup_here( compiler );
+            compiler_fixup_op_continue( compiler, px );
+        compiler_compile_next( compiler, compiler_pop_offset( compiler, px ),
+                                   px );
+            compiler_fixup_op_break( compiler, px );
+            compiler_pop_loop( compiler );
+            compiler_end_subscope( compiler, px );
+            compiler_emit( compiler, px, "\tc\n", ZEROOFFSET );
+        }
+    
+    /*
+      | '[' expression ':' labeled_for variable_declaration_keyword for_variable_declaration _IN
+         expression ':' expression ']'
+    */
+      ;
+    
+    struct_expression
+      : opt_null_type_designator _STRUCT type_identifier
+         {
+             TNODE *volatile shared_tnode = share_tnode( $3 );
+             cexception_t inner;
+             cexception_guard( inner ) {
+                 compiler_compile_alloc( compiler, &shared_tnode, &inner );
+             }
+             cexception_catch {
+                 delete_tnode( shared_tnode );
+                 dispose_tnode( &$3 );
+                 cexception_reraise( inner, px );
+             }
+             compiler_push_initialised_ref_tables( compiler, px );
+         }
+        '{' field_initialiser_list opt_comma '}'
+        {
+            DNODE *field, *field_list;
+    
+            field_list = $3 ? tnode_fields( $3 ) : NULL;
+            foreach_dnode( field, field_list ) {
+                TNODE *field_type = dnode_type( field );
+                char * field_name = dnode_name( field );
+                if( tnode_is_non_null_reference( field_type ) &&
+    #
+    # Test 'foreach' loops with references.
+    #
+    
+    use * from std;
+    
+    pragma float;
+    var mm = [ [1, 0, 0], [0, 1, 0], [0, 0, 1] ];
+    
+    foreach var m in mm do
+        < "[";
+        var separator = "";
+        foreach var x in m do
+            < separator, x;
+            separator = ","
+        enddo
+        . " ]"
+    enddo
+    #
+    # Test 'foreach' loops with references.
+    #
+    
+    use * from std;
+    
+    pragma float;
+    var mm = [ [1, 0, 0], [0, 1, 0], [0, 0, 1] ];
+    
+    var m : array [] of float;
+    var x : float;
+    
+    foreach m in mm do
+        < "[";
+        var separator = "";
+        foreach x in m do
+            < separator, x;
+            separator = ","
+        enddo
+        . " ]"
+    enddo
+    //--*- Java -*--
+    // Compiler tests
+    //
+    
+    use * from std;
+    
+    type S = struct { name : string; an: int; aw: float };
+    
+    var m = [
+             struct S{ name:"H",  an:1, aw:1}, struct S{ name: "He", an:2, aw:4},
+             struct S{ name:"Li", an:3},       struct S{ name: "Be", an:4},
+             struct S{ name:"B",  an => 5},    struct S{ name: "C",  an => 6, aw:12},
+            ];
+    
+    for ( var e in m ) {
+        . e.name, "\t", e.an, "\t", (e.aw > 0.0 ? ("%3.1f" %% e.aw) : "?")
+    }
+    
+    var n = [ 1, 1, 2, 3, 5, 8, 13, 21 ];
+    var i : int;
+    
+    for( i => n ) {
+        .i;
+    }
+    //--*- C -*--
+    
+    use std;
+    
+    var a = [ "vienas", "du" ];
+    var b = [ "eins", "zwei", "drei", "vier", "fünf" ];
+    
+    var l: string;
+    
+    for ( l in b ) do
+        . l;
+    enddo
+    . "";
+    
+    for ( l => b ) do
+        . l;
+    enddo
+    //--*- C -*--
+    
+    use std;
+    
+    var a = [ "vienas", "du" ];
+    var b = [ "eins", "zwei", "drei", "vier", "fünf" ];
+    
+    for ( var l in b ) do
+        . l;
+    enddo
+    . "";
+    
+    for ( var l => b ) do
+        . l;
+    enddo
+            enode_set_flags( target, EF_IS_LOCAL );
+        }
+        if( enode_has_flags( source, EF_IS_READLOCAL )) {
+            enode_reset_all_keyword_flags(target);
+            enode_set_flags( target, EF_IS_READLOCAL );
+        }
+        if( enode_has_flags( source, EF_IS_MUTABLE )) {
+            enode_reset_all_keyword_flags(target);
+            enode_set_flags( target, EF_IS_MUTABLE );
+        }
+    }
+    
+    ENODE *new_enode_varaddr_expr( DNODE *var_dnode, cexception_t *ex )
+    {
+        ENODE *enode = new_enode( ex );
+        enode_set_flags( enode, EF_VARADDR_EXPR );
+        enode->value.variable = var_dnode;
+        enode_append_from_dnode_keyword_flags( enode, var_dnode );
+        return enode;
+    }
+    
+    void enode_append_element_type( ENODE *enode, TNODE *volatile *element_type )
+    {
+        assert( element_type );
+        assert( enode );
+        if( !enode->value.expr_type ) {
+        enode->value.expr_type = *element_type;
+        } else {
+            if (!enode->value.expr_type) {
+                enode->value.expr_type = *element_type;
+                *element_type = NULL;
+    10048:          if( $1 && dnode_has_flags( $1, DF_IS_READONLY )) {
+    10069:          if( $1 && dnode_has_flags( $1, DF_IS_READONLY )) {
+    ✓ • 0ms
+
+## Activity
+
+    $ sed -n '10015,10090p;13340,13480p;16218,16290p;4425,4472p' grammar.y; sed -n '270,325p;410,470p;550,610p' grammar.y; rg -n 'dnode_unaliased_first_local_alias|dnode_insert_aliases|DF_.*LOOP' dnode.{c,h}; cat outputs/out/err-foreach001.out; rg -n 'comprehension|\[\s*(for|foreach)\s*(var|readonly|mutable|local)' inputs | head -60
+        return 1;
+    }
+    
+    static void compiler_compile_jnz_or_jz( COMPILER *c,
+                         ssize_t offset,
+                         char *operator_name,
+                         void *pointer_opcode,
+                         void *number_opcode,
+                         cexception_t *ex )
+    {
+        ENODE * volatile top_enode = c->e_stack;
+        TNODE * volatile top_tnode = top_enode ? enode_type( top_enode ) : NULL;
+    
+        if( compiler_lookup_operator( c, top_tnode, operator_name, 1, ex )) {
+        compiler_check_and_compile_operator( c, top_tnode, operator_name,
+                                                 /*arity:*/ 1,
+                                                 /*fixup_values:*/ NULL, ex );
+        compiler_emit( c, ex, "e\n", &offset );
+        } else {
+        if( tnode_is_reference( top_tnode )) {
+            compiler_emit( c, ex, "\tce\n", pointer_opcode, &offset );
+        } else {
+            ssize_t zero = 0;
+            tnode_report_missing_operator( top_tnode, operator_name, 1 );
+            /* emit JMP instead of missing JNZ/JZ to avoid triggering
+               assertions later during backpatching: */
+            compiler_emit( c, ex, "\tce\n", JMP, &zero );
+        }
+        compiler_drop_top_expression( c );
+        }
+    }
+    
+    static void compiler_compile_jnz( COMPILER *c,
+                       ssize_t offset,
+                       cexception_t *ex )
+    {
+        compiler_compile_jnz_or_jz( c, offset, "jnz", PJNZ, JNZ, ex );
+    }
+    
+    static void compiler_compile_jz( COMPILER *c,
+                      ssize_t offset,
+                      cexception_t *ex )
+    {
+        compiler_compile_jnz_or_jz( c, offset, "jz", PJZ, JZ, ex );
+    }
+    
+    static void compiler_compile_loop( COMPILER *c,
+                                       ssize_t offset,
+                yyerrorf( "module '%s' is not available in as a submodule",
+                          module_name );
+            }
+        }
+        dispose_dnode( &$1 );
+        $$ = share_dnode( module );
+        freex( module_name );
+    }
+    ;
+    
+    variable_access_identifier
+      : __IDENTIFIER
+         {
+             char *ident =
+                 obtain_string_from_strpool( compiler->strpool, $1 );
+         $$ = compiler_lookup_dnode( compiler, NULL, ident, "variable" );
+             share_dnode( $$ );
+             freex( ident );
+         }
+      | module_list __COLON_COLON __IDENTIFIER
+         {
+             char *ident =
+                 obtain_string_from_strpool( compiler->strpool, $3 );
+         $$ = compiler_lookup_dnode( compiler, $1, ident, "variable" );
+             dispose_dnode( &$1 );
+             share_dnode( $$ );
+             freex( ident );
+         }
+      ;
+    
+    incdec_statement
+      : variable_access_identifier __INC
+          {
+              if( $1 && dnode_has_flags( $1, DF_IS_READONLY )) {
+                  yyerrorf( "may not increment readonly variable '%s'",
+                            dnode_name( $1 ));
+              } else {
+                  if( compiler_variable_has_operator( compiler, $1, "incvar", 0, px ) &&
+                      dnode_scope( $1 ) != 0 ) {
+                      TNODE *var_type = dnode_type( $1 );
+                      ssize_t var_offset = dnode_offset( $1 );
+    
+                      compiler_compile_operator( compiler, var_type, "incvar", 0, px );
+                      compiler_emit( compiler, px, "eN\n", &var_offset, dnode_name( $1 ));
+                  } else {
+                      compiler_compile_load_variable_value( compiler, $1, px );
+                      compiler_compile_unop( compiler, "++", px );
+                      compiler_compile_store_variable( compiler, $1, px );
+                  }
+              }
+              delete_dnode( $1 );
+          }
+      | variable_access_identifier __DEC
+          {
+              if( $1 && dnode_has_flags( $1, DF_IS_READONLY )) {
+                  yyerrorf( "may not decrement readonly variable '%s'",
+                            dnode_name( $1 ));
+              } else {
+                  if( compiler_variable_has_operator( compiler, $1, "decvar", 0, px ) &&
+                      dnode_scope( $1 ) != 0 ) {
+                      TNODE *var_type = dnode_type( $1 );
+                      ssize_t var_offset = dnode_offset( $1 );
+    
+                      compiler_compile_operator( compiler, var_type, "decvar", 0, px );
+                      compiler_emit( compiler, px, "eN\n", &var_offset, dnode_name( $1 ));
+                  } else {
+                      compiler_compile_load_variable_value( compiler, $1, px );
+                      compiler_compile_unop( compiler, "--", px );
+                      compiler_compile_store_variable( compiler, $1, px );
+                  }
+              }
+              delete_dnode( $1 );
+          }
+      | lvalue __INC
+          {
+              compiler_push_assignment_type(compiler, AT_MOVE_TO_COMPONENT);
+    
+              freex( struct_name );
+          }
+    ;
+    
+    
+    initialiser
+      : '=' expression
+      ;
+    
+    type_initialiser
+      : '=' '(' expression ')'
+      ;
+    
+    /*--------------------------------------------------------------------------*/
+    
+    /*
+    
+    1) compound assignment statements:
+    a[i] = b + c;
+    
+    2) multiple assignments:
+      a[i], b, c = b + c, d, f( x, y );
+      a, b   = f( x, y, z );
+    
+    */
+    
+    lvalue_list
+    : lvalue
+          {
+          compiler_push_thrcode( compiler, px );
+          $$ = 1;
+          }
+    | __IDENTIFIER
+          {
+              char *ident = obtain_string_from_strpool( compiler->strpool, $1 );
+          compiler_push_varaddr_expr( compiler, ident, px );
+          compiler_push_thrcode( compiler, px );
+              freex( ident );
+          $$ = 1;
+          }
+    | lvalue_list ',' lvalue
+          {
+          compiler_push_thrcode( compiler, px );
+          $$ = $1 + 1;
+          }
+    | lvalue_list ',' __IDENTIFIER
+          {
+              char *ident = obtain_string_from_strpool( compiler->strpool, $3 );
+          compiler_push_varaddr_expr( compiler, ident, px );
+          compiler_push_thrcode( compiler, px );
+              freex( ident );
+          $$ = $1 + 1;
+          }
+    ;
+    
+    assignment_statement
+      : variable_access_identifier move_or_copy_to_root expression
+          {
+          compiler_compile_store_variable( compiler, $1, px );
+              compiler_pop_assignment_type(compiler);
+              delete_dnode( $1 );
+          }
+    
+      // Is it correct to assume assignment to component?
+      | lvalue move_or_copy_to_component expression
+          {
+          compiler_compile_sti( compiler, px );
+              compiler_pop_assignment_type(compiler);
+          }
+    
+      | lvalue ','
+          {
+          compiler_push_thrcode( compiler, px );
+          }
+        lvalue_list move_or_copy_to_component multivalue_expression_list
+          {
+          compiler_compile_multiple_assignment( compiler, $4+1, $4, $6, px );
+          compiler_compile_sti( compiler, px );
+              compiler_pop_assignment_type(compiler);
+          }
+    
+      | __IDENTIFIER ','
+          {
+              char *ident = obtain_string_from_strpool( compiler->strpool, $1 );
+          compiler_push_varaddr_expr( compiler, ident, px );
+          compiler_push_thrcode( compiler, px );
+              freex( ident );
+          }
+        lvalue_list '=' multivalue_expression_list
+          {
+          compiler_compile_multiple_assignment( compiler, $4+1, $4, $6, px );
+    
+          {
+              DNODE *var;
+    
+              compiler_swap_top_expressions( compiler );
+              var = enode_variable( compiler->e_stack );
+    
+              share_dnode( var );
+              compiler_drop_top_expression( compiler );
+              compiler_compile_variable_assignment( compiler, var, px );
+              delete_dnode( var );
+          }
+          }
+    
+      | variable_access_identifier
+          {
+          compiler_compile_load_variable_value( compiler, $1, px );
+          }
+        __ARITHM_ASSIGN expression
+          {
+              char *opname = obtain_string_from_strpool( compiler->strpool, $3 );
+              compiler_compile_binop( compiler, opname, px );
+              compiler_compile_store_variable( compiler, $1, px );
+              freex( opname );
+              delete_dnode( $1 );
+          }
+      | lvalue
+          {
+          compiler_compile_dup( compiler, px );
+          compiler_compile_ldi( compiler, px );
+          }
+        __ARITHM_ASSIGN expression
+          {
+              char *opname = obtain_string_from_strpool( compiler->strpool, $3 );
+          compiler_compile_binop( compiler, opname, px );
+          compiler_compile_sti( compiler, px );
+              freex( opname );
+          }
+    
+      | lvalue
+          {
+          compiler_compile_ldi( compiler, px );
+          }
+         __ASSIGN expression
+          {
+          int err = 0;
+          if( !compiler_test_top_types_are_assignment_compatible(
+                   compiler, px )) {
+              yyerrorf( "incopatible types for value-copy assignment ':='" );
+                  if( variable_type &&
+                      tnode_kind( variable_type ) == TK_FUNCTION ) {
+                      if( variable && dnode_offset( variable ) == 0 ) {
+                          thrcode_push_forward_function
+                              ( compiler->thrcode, dnode_name( variable ),
+                                thrcode_length( compiler->thrcode ) + 1, &inner );
+                      }
+                      compiler_compile_load_function_address( compiler, variable,
+                                                              &inner );
+                  } else {
+                      compiler_compile_load_variable_value( compiler, variable,
+                                                            &inner );
+                  }
+              }
+              cexception_catch {
+                  delete_dnode( variable );
+                  cexception_reraise( inner, px );
+              }
+              delete_dnode( variable );
+          }
+      ;
+    
+    index_expression
+      : expression
+        { $$ = 1; }
+    
+      | expression __DOT_DOT expression
+        { $$ = 2; }
+    
+      | expression ':' expression
+        { $$ = 2; }
+    
+      | expression __DOT_DOT
+        { $$ = -1; }
+    
+      | expression ':'
+        { $$ = -1; }
+    
+      | expression __THREE_DOTS
+        { $$ = -1; }
+    
+      | /* empty */
+        { $$ = 0; }
+    ;
+    
+    variable_access_for_indexing
+      : variable_access_identifier
+          {
+           if( compiler_dnode_is_reference( compiler, $1 )) {
+               compiler_compile_load_variable_value( compiler, $1, px );
+           } else {
+               compiler_compile_load_variable_address( compiler, $1, px );
+           }
+           $$ = $1;
+          }
+      ;
+    
+    lvalue_for_indexing
+      : lvalue
+          {
+           if( compiler_stack_top_base_is_reference( compiler )) {
+           compiler_compile_ldi( compiler, px );
+           }
+          }
+      ;
+    
+    indexed_rvalue
+      : variable_access_for_indexing '[' index_expression ']'
+          {
+          DNODE *var_dnode = $1;
+          TNODE *var_tnode = var_dnode ? dnode_type( var_dnode ) : NULL;
+          TNODE *element_type = var_tnode ?
+              tnode_element_type( var_tnode ) : NULL;
+        /* String pool from which the lexer will allocate strings and put
+           their pool indexes in the Yacc stack: */
+        STRPOOL *strpool;
+    
+        /* Stores assignment types used (assignment or move operation) when
+           assigning references, so that later, appropriate bytecode command
+           can be generated (such as PLDM instead of PLD) */
+        cvector_vector_type(assignment_type_t) assignment_type_stack;
+    } COMPILER;
+    
+    static assignment_type_t compiler_get_last_assignment_type(COMPILER *cc) {
+        if(cvector_size(cc->assignment_type_stack) == 0){
+            return AT_NONE;
+        }
+        else{
+            return *cvector_back(cc->assignment_type_stack);
+        }
+    }
+    
+    static void compiler_push_assignment_type(COMPILER *cc, assignment_type_t assignment_type) {
+        cvector_push_back(cc->assignment_type_stack, assignment_type);
+    }
+    
+    static void compiler_pop_assignment_type(COMPILER *cc) {
+        if(cvector_size(cc->assignment_type_stack) == 0){
+            return;
+        }
+        cvector_pop_back(cc->assignment_type_stack);
+    }
+    
+    static assignment_type_t get_assignment_type_to_component( int assignment_kind )
+    {
+        // Taken from lexer.flex:
+        // "<-"                    { MARK; yylval.op = '<'/*OP_COPY*/; return '='; }
+        // "="                     { MARK; yylval.op = ':'/*OP_COPY*/; return '='; }
+        switch( assignment_kind ) {
+            case ':': return AT_COPY_TO_COMPONENT;
+            case '<': return AT_MOVE_TO_COMPONENT;
+            default: assert(0); return AT_COPY_TO_COMPONENT;
+        }
+    }
+    
+    static assignment_type_t get_assignment_type_to_root( int assignment_kind )
+    {
+        // Taken from lexer.flex:
+        // "<-"                    { MARK; yylval.op = '<'/*OP_COPY*/; return '='; }
+        // "="                     { MARK; yylval.op = ':'/*OP_COPY*/; return '='; }
+        switch( assignment_kind ) {
+            case ':': return AT_COPY_TO_ROOT;
+            case '<': return AT_MOVE_TO_ROOT;
+            default: assert(0); return AT_COPY_TO_ROOT;
+        }
+    }
+    
+    // lhs_keyword and rhs_keyword must be one of {readonly, immutable, unaliased, local, mutable}
+    // If lhs_keyword has no keywords, it's assumed to be mutable
+        int ASSIGNMENT_COPY_TO_COMPONENT = 1;
+        int ASSIGNMENT_MOVE_TO_ROOT = 2;
+        int ASSIGNMENT_MOVE_TO_COMPONENT = 3;
+    
+        int allowed_assignment_matrix[6][6][4] = {0};
+    
+        // TODO: Could precompute this once.
+        // NOTE: We make the following assumptions, which we think should be true, but should still be somehow verified that are sound:
+        // - a = b; allowed iff a = b[i]; allowed
+        // - a <- b; allowed iff a <- b[i]; allowed
+        // - a[i] = b; allowed iff a[i] = b[i]; allowed
+        // - a[i] <- b; allowed iff a[i] <- b[i]; allowed
+        allowed_assignment_matrix[KEYWORD_UNALIASED][KEYWORD_UNALIASED][ASSIGNMENT_MOVE_TO_ROOT] = 1;
+        allowed_assignment_matrix[KEYWORD_UNALIASED][KEYWORD_UNALIASED][ASSIGNMENT_MOVE_TO_COMPONENT] = 1;
+        allowed_assignment_matrix[KEYWORD_MUTABLE][KEYWORD_UNALIASED][ASSIGNMENT_MOVE_TO_ROOT] = 1;
+        allowed_assignment_matrix[KEYWORD_MUTABLE][KEYWORD_UNALIASED][ASSIGNMENT_MOVE_TO_COMPONENT] = 1;
+        allowed_assignment_matrix[KEYWORD_MUTABLE][KEYWORD_MUTABLE][ASSIGNMENT_COPY_TO_ROOT] = 1;
+        allowed_assignment_matrix[KEYWORD_MUTABLE][KEYWORD_MUTABLE][ASSIGNMENT_COPY_TO_COMPONENT] = 1;
+        allowed_assignment_matrix[KEYWORD_MUTABLE][KEYWORD_MUTABLE][ASSIGNMENT_MOVE_TO_ROOT] = 1;
+        allowed_assignment_matrix[KEYWORD_MUTABLE][KEYWORD_MUTABLE][ASSIGNMENT_MOVE_TO_COMPONENT] = 1;
+        allowed_assignment_matrix[KEYWORD_LOCAL][KEYWORD_UNALIASED][ASSIGNMENT_COPY_TO_ROOT] = 1;
+        allowed_assignment_matrix[KEYWORD_LOCAL][KEYWORD_UNALIASED][ASSIGNMENT_MOVE_TO_ROOT] = 1;
+        allowed_assignment_matrix[KEYWORD_LOCAL][KEYWORD_UNALIASED][ASSIGNMENT_MOVE_TO_COMPONENT] = 1;
+        allowed_assignment_matrix[KEYWORD_LOCAL][KEYWORD_MUTABLE][ASSIGNMENT_COPY_TO_ROOT] = 1;
+        allowed_assignment_matrix[KEYWORD_LOCAL][KEYWORD_MUTABLE][ASSIGNMENT_MOVE_TO_ROOT] = 1;
+        allowed_assignment_matrix[KEYWORD_LOCAL][KEYWORD_LOCAL][ASSIGNMENT_COPY_TO_ROOT] = 1;
+        allowed_assignment_matrix[KEYWORD_LOCAL][KEYWORD_LOCAL][ASSIGNMENT_MOVE_TO_ROOT] = 1;
+        allowed_assignment_matrix[KEYWORD_IMMUTABLE][KEYWORD_UNALIASED][ASSIGNMENT_MOVE_TO_ROOT] = 1;
+        allowed_assignment_matrix[KEYWORD_IMMUTABLE][KEYWORD_IMMUTABLE][ASSIGNMENT_COPY_TO_ROOT] = 1;
+        allowed_assignment_matrix[KEYWORD_IMMUTABLE][KEYWORD_IMMUTABLE][ASSIGNMENT_MOVE_TO_ROOT] = 1;
+        allowed_assignment_matrix[KEYWORD_READONLY][KEYWORD_UNALIASED][ASSIGNMENT_MOVE_TO_ROOT] = 1;
+        allowed_assignment_matrix[KEYWORD_READONLY][KEYWORD_MUTABLE][ASSIGNMENT_COPY_TO_ROOT] = 1;
+        allowed_assignment_matrix[KEYWORD_READONLY][KEYWORD_MUTABLE][ASSIGNMENT_MOVE_TO_ROOT] = 1;
+        allowed_assignment_matrix[KEYWORD_READONLY][KEYWORD_LOCAL][ASSIGNMENT_MOVE_TO_ROOT] = 1;
+        allowed_assignment_matrix[KEYWORD_READONLY][KEYWORD_IMMUTABLE][ASSIGNMENT_COPY_TO_ROOT] = 1;
+        allowed_assignment_matrix[KEYWORD_READONLY][KEYWORD_IMMUTABLE][ASSIGNMENT_MOVE_TO_ROOT] = 1;
+        allowed_assignment_matrix[KEYWORD_READONLY][KEYWORD_READONLY][ASSIGNMENT_COPY_TO_ROOT] = 1;
+        allowed_assignment_matrix[KEYWORD_READONLY][KEYWORD_READONLY][ASSIGNMENT_MOVE_TO_ROOT] = 1;
+        allowed_assignment_matrix[KEYWORD_READLOCAL][KEYWORD_UNALIASED][ASSIGNMENT_COPY_TO_ROOT] = 1;
+        allowed_assignment_matrix[KEYWORD_READLOCAL][KEYWORD_UNALIASED][ASSIGNMENT_MOVE_TO_ROOT] = 1;
+        allowed_assignment_matrix[KEYWORD_READLOCAL][KEYWORD_MUTABLE][ASSIGNMENT_COPY_TO_ROOT] = 1;
+        allowed_assignment_matrix[KEYWORD_READLOCAL][KEYWORD_MUTABLE][ASSIGNMENT_MOVE_TO_ROOT] = 1;
+        allowed_assignment_matrix[KEYWORD_READLOCAL][KEYWORD_LOCAL][ASSIGNMENT_COPY_TO_ROOT] = 1;
+        allowed_assignment_matrix[KEYWORD_READLOCAL][KEYWORD_LOCAL][ASSIGNMENT_MOVE_TO_ROOT] = 1;
+        allowed_assignment_matrix[KEYWORD_READLOCAL][KEYWORD_IMMUTABLE][ASSIGNMENT_COPY_TO_ROOT] = 1;
+        allowed_assignment_matrix[KEYWORD_READLOCAL][KEYWORD_IMMUTABLE][ASSIGNMENT_MOVE_TO_ROOT] = 1;
+        allowed_assignment_matrix[KEYWORD_READLOCAL][KEYWORD_READONLY][ASSIGNMENT_COPY_TO_ROOT] = 1;
+        allowed_assignment_matrix[KEYWORD_READLOCAL][KEYWORD_READONLY][ASSIGNMENT_MOVE_TO_ROOT] = 1;
+        allowed_assignment_matrix[KEYWORD_READLOCAL][KEYWORD_READLOCAL][ASSIGNMENT_COPY_TO_ROOT] = 1;
+        allowed_assignment_matrix[KEYWORD_READLOCAL][KEYWORD_READLOCAL][ASSIGNMENT_MOVE_TO_ROOT] = 1;
+    
+        int lhs_keyword_index =
+            ((lhs_flag == EF_IS_READONLY) ? KEYWORD_READONLY : 0) +
+            ((lhs_flag == EF_IS_IMMUTABLE) ? KEYWORD_IMMUTABLE : 0) +
+            ((lhs_flag == EF_IS_UNALIASED) ? KEYWORD_UNALIASED : 0) +
+            ((lhs_flag == EF_IS_LOCAL) ? KEYWORD_LOCAL : 0) +
+            ((lhs_flag == EF_IS_READLOCAL) ? KEYWORD_READLOCAL : 0) +
+            ((lhs_flag == EF_IS_MUTABLE) ? KEYWORD_MUTABLE : 0);
+    
+        int rhs_keyword_index =
+            ((rhs_flag == EF_IS_READONLY) ? KEYWORD_READONLY : 0) +
+        if(!enode_has_flags( rhs_expr, EF_IS_UNALIASED )){
+            return;
+        }
+    
+        if(assignment_type == AT_COPY_TO_ROOT || assignment_type == AT_COPY_TO_COMPONENT){
+            return;
+        }
+    
+        DNODE* dnode_unaliased = enode_reference_variable(rhs_expr);
+        DNODE* dnode_local = dnode_unaliased_first_local_alias(dnode_unaliased);
+        if(dnode_unaliased == NULL || dnode_local == NULL){
+            return;
+        }
+    
+        char* dnode_local_name = dnode_name(dnode_local);
+        char* dnode_unaliased_name = dnode_name(dnode_unaliased);
+        yyerrorf("Cannot perform move operation, because '%s' might have mutable alias to '%s'.", dnode_local_name, dnode_unaliased_name);
+    }
+    
+    static void check_assignment_not_performed_to_higher_scope_local_to_local(COMPILER *cc, DNODE *lhs_variable, ENODE *rhs_expr){
+        DNODE* lhs_local_dnode = lhs_variable;
+        if(!enode_has_flags( rhs_expr, EF_IS_LOCAL | EF_IS_READLOCAL )){
+            return;
+        }
+    
+        if(!dnode_has_flags( lhs_local_dnode, DF_IS_LOCAL | DF_IS_READLOCAL )){
+            return;
+        }
+    
+        DNODE* rhs_local_dnode = enode_reference_variable(rhs_expr);
+        if(rhs_local_dnode == NULL){
+            return;
+        }
+    
+    
+        char* rhs_local_dnode_name = dnode_name(rhs_local_dnode);
+        char* lhs_local_dnode_name = dnode_name(lhs_local_dnode);
+    
+        // Rule does not apply when assigning function that returns local reference
+        if(rhs_local_dnode_name == NULL){
+            return;
+        }
+    
+        DNODE* lhs_local_dnode_in_vartab = vartab_lookup(cc->vartab, lhs_local_dnode_name);
+    
+        // Rule does not apply when assigning to local function parameter
+        if(lhs_local_dnode_in_vartab == NULL){
+            return;
+        }
+    
+        int lhs_local_dnode_scope = vartab_lookup_dnode_scope(cc->vartab, lhs_local_dnode);
+        int rhs_local_dnode_scope = vartab_lookup_dnode_scope(cc->vartab, rhs_local_dnode);
+        int lhs_local_dnode_subscope = vartab_lookup_dnode_subscope(cc->vartab, lhs_local_dnode);
+        int rhs_local_dnode_subscope = vartab_lookup_dnode_subscope(cc->vartab, rhs_local_dnode);
+        if(lhs_local_dnode_scope < rhs_local_dnode_scope || lhs_local_dnode_subscope < rhs_local_dnode_subscope){
+            yyerrorf("Cannot assign local variable '%s' to another local variable '%s' with higher scope.", rhs_local_dnode_name, lhs_local_dnode_name);
+        }
+    }
+    
+    // a = b; assignment
+    static void check_assignment_allowed_with_keywords_to_root(
+    dnode.h:31:    DF_LOOP_HAS_VAL    = 0x20, /* describes 'for' loops that need extra
+    dnode.h:347:void dnode_insert_aliases( DNODE *unaliased_dnode, DNODE *local_dnode );
+    dnode.h:348:DNODE *dnode_unaliased_first_local_alias( DNODE *unaliased_dnode );
+    dnode.c:1762:void dnode_insert_aliases( DNODE *unaliased_dnode, DNODE *local_dnode ){
+    dnode.c:1793:DNODE *dnode_unaliased_first_local_alias( DNODE *unaliased_dnode ){
+    ./sl: inputs/err-foreach001.snl(9,11): ERROR, variable 'e' is not declared in the current scope
+    foreach e in m do
+              ^
+    ./sl: inputs/err-foreach001.snl(10,8): ERROR, variable 'e' is not declared in the current scope
+        . e;
+           ^
+    ./sl: inputs/err-foreach001.snl(11,7): ERROR, variable 'e' is not declared in the current scope
+        e ++;
+          ^
+    ./sl: inputs/err-foreach001.snl(12,7): ERROR, variable 'e' is not declared in the current scope
+        e --;
+          ^
+    ./sl: inputs/err-foreach001.snl(13,7): ERROR, variable 'e' is not declared in the current scope
+        e = 0;
+          ^
+    ./sl: 5 error(s) detected
+    
+    inputs/arrayexpr005.snl:3:// Test array comprehension syntax
+    inputs/arrayexpr005.snl:9:var m = [for var i = 0 to 8: i*i];
+    inputs/arrayexpr005.snl:15:var p = [for var n in m: P(n) ];
+    inputs/arrayexpr007.snl:3:// Test array comprehension syntax
+    inputs/arrayexpr007.snl:7:var m = [for var i = 4 to 0: i*i];
+    inputs/parammod038.snl:3:// Test array comprehension syntax
+    inputs/arrayexpr006.snl:3:// Test array comprehension syntax
+    inputs/arrayexpr006.snl:9:var m = [for var i in [for var j = 0 to 8: j]: i*i];
+    inputs/arrayexpr006.snl:15:var p = [for var n in m: P(n) ];
+    inputs/arrayexpr001.snl:3:// Test array comprehension syntax
+    inputs/arrayexpr004.snl:3:// Test array comprehension syntax
+    inputs/arrayexpr004.snl:9:var m = [for var i = 0 to 8: i*i];
+    inputs/arrayexpr003.snl:3:// Test array comprehension syntax
+    inputs/arrayexpr003.snl:9:var m = [for var i = 4 to 8: i*i];
+    inputs/arrayexpr003.snl:13:. [for var long i = 4 to 16L: i * i];
+    inputs/arrayexpr008.snl:3:// Test array comprehension syntax
+    inputs/arrayexpr008.snl:8:var m = [for var i = 0 to -1: i*i];
+    inputs/arrayexpr002.snl:3:// Test array comprehension syntax
+    inputs/arrayexpr002.snl:9:var m = [for var i = 0 to 8: i*i];
+    inputs/arrayexpr002.snl:13:. [for var long i = 0 to 16L: i * i];
+    ✓ • 0ms
+
+## Activity
+
+    $ rg -n '^lvariable|compiler_compile_dup\(|void enode_set_dnode_variable|compiler_make_stack_top_element_type\(' grammar.y enode.c | head -30; sed -n '4275,4318p;16190,16225p;16415,16480p' grammar.y; sed -n '1762,1780p' dnode.c; sed -n '20,65p' dnode.h; rg -n 'EF_IS_.*' enode.c | rg 'clone|copy'
+    enode.c:152:void enode_set_dnode_variable( ENODE *enode, DNODE *dnode )
+    grammar.y:3738:static void compiler_make_stack_top_element_type( COMPILER *cc )
+    grammar.y:3814:                compiler_make_stack_top_element_type( cc );
+    grammar.y:4141:static void compiler_compile_dup( COMPILER *cc, cexception_t *ex )
+    grammar.y:5842:            compiler_make_stack_top_element_type( cc );
+    grammar.y:5844:            compiler_make_stack_top_element_type( cc );
+    grammar.y:5854:        compiler_make_stack_top_element_type( cc );
+    grammar.y:10091:      compiler_compile_dup( compiler, px );
+    grammar.y:10100:      compiler_compile_dup( compiler, px );
+    grammar.y:10994:              compiler_compile_dup( compiler, &inner );
+    grammar.y:11166:            compiler_compile_dup( compiler, &inner );
+    grammar.y:11167:            compiler_make_stack_top_element_type( compiler );
+    grammar.y:11206:            compiler_compile_dup( compiler, px );
+    grammar.y:11207:            compiler_make_stack_top_element_type( compiler );
+    grammar.y:11281:        compiler_make_stack_top_element_type( compiler );
+    grammar.y:11300:            compiler_make_stack_top_element_type( compiler );
+    grammar.y:11375:            compiler_compile_dup( compiler, &inner );
+    grammar.y:11376:            compiler_make_stack_top_element_type( compiler );
+    grammar.y:11410:            compiler_compile_dup( compiler, px );
+    grammar.y:11411:            compiler_make_stack_top_element_type( compiler );
+    grammar.y:11478:        compiler_make_stack_top_element_type( compiler );
+    grammar.y:11497:            compiler_make_stack_top_element_type( compiler );
+    grammar.y:13460:      compiler_compile_dup( compiler, px );
+    grammar.y:13959:            compiler_compile_dup( compiler, px );
+    grammar.y:15095:         compiler_compile_dup( compiler, px );
+    grammar.y:15105:         compiler_compile_dup( compiler, px );
+    grammar.y:15203:      compiler_compile_dup( compiler, px );
+    grammar.y:15214:      compiler_make_stack_top_element_type( compiler );
+    grammar.y:15227:      compiler_make_stack_top_element_type( compiler );
+    grammar.y:15291:        compiler_compile_dup( compiler, px );
+        }
+    
+        enode_list_push( &cc->e_stack, expr1 );
+        enode_list_push( &cc->e_stack, expr3 );
+        enode_list_push( &cc->e_stack, expr2 );
+    
+        compiler_emit( cc, ex, "\tc\n", ROT );
+    }
+    
+    static void compiler_compile_peek( COMPILER *cc, ssize_t offset,
+                                       cexception_t *ex )
+    {
+        ENODE *expr = cc->e_stack;
+        ssize_t count = offset;
+    
+        while( expr && count > 1 ) {
+            expr = enode_next( expr );
+            count --;
+        }
+    
+        if( expr ) {
+            TNODE *expr_type = share_tnode( enode_type( expr ));
+            compiler_push_typed_expression( cc, &expr_type, ex );
+            compiler_emit( cc, ex, "\tce\n", PEEK, &offset );
+        } else {
+            yyerrorf( "not enough expressions on the evaluation stack "
+                      "to generate PEEK" );
+            compiler_push_error_type( cc, ex );
+        }
+    
+    }
+    
+    static void compiler_compile_over( COMPILER *cc, cexception_t *ex )
+    {
+        ENODE *expr1 = cc->e_stack;
+        ENODE *expr2 = expr1 ? enode_next( expr1 ) : NULL;
+        TNODE *expr2_type = expr2 ? enode_type( expr2 ) : NULL;
+        TYPETAB *generic_types = NULL;
+        cexception_t inner;
+    
+        if( !expr1 || !expr2 ) {
+        yyerrorf( "not enough values on the stack for OVER" );
+        }
+    
+        $$ = level + 1;
+          }
+      ;
+    
+    lvalue
+      : function_call
+      | field_access
+      | indexed_lvalue
+      | function_expression
+      ;
+    
+    lvariable
+      : variable_access_identifier
+          {
+              compiler_compile_load_variable_address( compiler, $1, px );
+              delete_dnode( $1 );
+          }
+      | lvalue
+      ;
+    
+    variable
+      : variable_access_identifier
+          {
+          DNODE *volatile variable = $1;
+          TNODE *variable_type = variable ? dnode_type( variable ) : NULL;
+              cexception_t inner;
+    
+              cexception_guard( inner ) {
+                  if( variable_type &&
+                      tnode_kind( variable_type ) == TK_FUNCTION ) {
+                      if( variable && dnode_offset( variable ) == 0 ) {
+                          thrcode_push_forward_function
+                              ( compiler->thrcode, dnode_name( variable ),
+                                thrcode_length( compiler->thrcode ) + 1, &inner );
+                      }
+                      compiler_compile_load_function_address( compiler, variable,
+           compiler_compile_swap( compiler, px );
+           compiler_compile_over( compiler, px );
+           compiler_compile_sti( compiler, px );
+          }
+    
+      // FIXME: can't replace this with move_or_copy_to_root for some reason due to s/r conflicts
+      | variable_access_identifier '='
+          {
+           compiler_push_assignment_type(compiler, get_assignment_type_to_root($<op>2));
+          }
+      expression
+          {
+           compiler_compile_dup( compiler, px );
+           compiler_compile_store_variable( compiler, $1, px );
+           compiler_pop_assignment_type(compiler);
+           delete_dnode( $1 );
+          }
+    
+      | '(' assignment_expression ')'
+      ;
+    
+    constant
+      : __INTEGER_CONST
+          {
+              char *int_text = obtain_string_from_strpool( compiler->strpool, $1 );
+              compiler_compile_constant( compiler, TS_INTEGER_SUFFIX,
+                                         NULL, NULL, "integer", int_text, px );
+              freex( int_text );
+          }
+      | __INTEGER_CONST __IDENTIFIER
+          {
+              char *int_text = obtain_string_from_strpool( compiler->strpool, $1 );
+              char *ident = obtain_string_from_strpool( compiler->strpool, $2 );
+              compiler_compile_constant( compiler, TS_INTEGER_SUFFIX,
+                                         NULL, ident, "integer", int_text, px );
+              freex( int_text );
+              freex( ident );
+          }
+      | __INTEGER_CONST module_list __COLON_COLON __IDENTIFIER
+          {
+              char *int_text = obtain_string_from_strpool( compiler->strpool, $1 );
+              char *ident = obtain_string_from_strpool( compiler->strpool, $4 );
+              compiler_compile_constant( compiler, TS_INTEGER_SUFFIX,
+                                         $2, ident, "integer", int_text, px );
+              dispose_dnode( &$2 );
+              freex( int_text );
+              freex( ident );
+          }
+      | __REAL_CONST
+          {
+              char *real = obtain_string_from_strpool( compiler->strpool, $1 );
+              compiler_compile_constant( compiler, TS_FLOAT_SUFFIX,
+                                         NULL, NULL, "real", real, px );
+              freex( real );
+          }
+      | __REAL_CONST __IDENTIFIER
+          {
+              char *real = obtain_string_from_strpool( compiler->strpool, $1 );
+              char *ident = obtain_string_from_strpool( compiler->strpool, $2 );
+              compiler_compile_constant( compiler, TS_FLOAT_SUFFIX,
+                                      NULL, ident, "real", real, px );
+              freex( real );
+              freex( ident );
+          }
+      | __REAL_CONST module_list __COLON_COLON __IDENTIFIER
+          {
+    void dnode_insert_aliases( DNODE *unaliased_dnode, DNODE *local_dnode ){
+        if(!dnode_has_flags( unaliased_dnode, DF_IS_UNALIASED )){
+            yyerrorf("unaliased_dnode is not unaliased");
+        }
+    
+        if(!dnode_has_flags( local_dnode, DF_IS_LOCAL | DF_IS_READLOCAL )){
+            yyerrorf("local_dnode is not local");
+        }
+    
+        // We remove aliases on local references in 'delete_dnode()', therefore we don't want to do 'share_dnode(local_dnode)'
+        cvector_util_push_back_if_unique(unaliased_dnode->dnode_aliases_to_local, local_dnode);
+    
+        int unaliased_dnode_exists = 0;
+        for (size_t i = 0; i < cvector_size(local_dnode->dnode_aliases_to_unaliased); ++i) {
+            if(local_dnode->dnode_aliases_to_unaliased[i] == unaliased_dnode){
+                unaliased_dnode_exists = 1;
+                break;
+            }
+        }
+    #include <cvalue_t.h>
+    #include <run.h>
+    #include <cexceptions.h>
+    
+    typedef enum {
+        DF_NONE        = 0x00,
+        DF_BYTECODE    = 0x01,
+        DF_INLINE      = 0x02,
+        DF_FNPROTO     = 0x04,
+        DF_HAS_OFFSET  = 0x08,
+        DF_HAS_INITIALISER = 0x10,
+        DF_LOOP_HAS_VAL    = 0x20, /* describes 'for' loops that need extra
+                      value on top of the evluation stack. */
+    
+        DF_CYCLES_BROKEN   = 0x40,
+        DF_VISITED         = 0x80, /* Specifies that the node has been
+                                       visited during the cycle search. */
+        DF_ACCESSIBLE      = 0x100, /* This flag is set when rcount >
+                                       rcount2 for the given DNODE,
+                                       indicating that there are external
+                                       ponters (roots) leading to this
+                                       DNODE, and thus this node might be
+                                       accessible in the
+                                       program. Otherwise, all reference
+                                       counts come from cycle references,
+                                       and the node can be safely
+                                       collected. */
+    
+        // Flags used for shared keyword semantics.
+        // No more than one flag must be on at a time from these 5 keyword flags.
+        DF_IS_READONLY = 0x200,
+        DF_IS_IMMUTABLE = 0x400,
+        DF_IS_UNALIASED = 0x800,
+        DF_IS_LOCAL = 0x1000,
+        DF_IS_MUTABLE = 0x2000,
+        DF_IS_READLOCAL = 0x4000, // used for 'local readonly' combination
+    
+        DF_IS_FINAL = 0x8000, /* Final variables can only be assigned once (keyword idea from Java) */
+    } dnode_flag_t;
+    
+    void dnode_remove_all_aliases(DNODE *node);
+    void dnode_transfer_all_aliases(DNODE *source, DNODE *target);
+    
+    void delete_dnode( DNODE *node );
+    void dnode_traverse_rcount2( DNODE *dnode );
+    void traverse_all_dnodes( void );
+    ✗ (1) • 0ms
+
+## Activity
+
+    $ sed -n '4140,4175p;3738,3754p;5555,5590p' grammar.y; rg -n 'enode_clone|clone_enode' enode.c; tail -5 /tmp/starta-loop-baseline.log; rg -n 'int enode_is_reference' -A14 enode.c; rg -n 'static void compiler_compile_.*next|static void compiler_compile_next' grammar.y
+    static void compiler_make_stack_top_element_type( COMPILER *cc )
+    {
+        if( cc->e_stack ) {
+        enode_make_type_to_element_type( cc->e_stack );
+        } else {
+        yyerror( "not enough values on the evaluation stack for "
+             "taking base type?" );
+        }
+    }
+    
+    static void compiler_make_stack_top_array_type( COMPILER *cc,
+                                                    cexception_t *ex )
+    {
+        if( cc->e_stack ) {
+            TNODE *base_type = typetab_lookup( cc->typetab, "array" );
+        enode_make_type_to_array_type( cc->e_stack, base_type, ex );
+        } else {
+    
+    static void compiler_compile_dup( COMPILER *cc, cexception_t *ex )
+    {
+        ENODE *expr;
+    
+        expr = cc->e_stack;
+    
+        if( !expr ) {
+        yyerrorf( "not enough values on the stack for duplication (DUP)" );
+        } else {
+        TNODE *expr_type = enode_type( expr );
+        operator_description_t od;
+    
+        compiler_init_operator_description( &od, cc, expr_type, "dup", 1, ex );
+    
+        if( od.operator ) {
+            ENODE *new_expr = expr;
+            compiler_emit_function_call( cc, od.operator, NULL, "\n", ex );
+            compiler_check_operator_args( cc, &od, NULL /*generic_types*/,
+                                              ex );
+            compiler_check_operator_retvals( cc, &od, 1, 1 );
+            compiler_push_operator_retvals( cc, &od, &new_expr,
+                                                NULL /* generic_types */, ex );
+            if( !new_expr ) {
+            share_enode( expr );
+            }
+        } else {
+            compiler_emit( cc, ex, "\tc\n", DUP );
+            share_tnode( expr_type );
+            compiler_push_typed_expression( cc, &expr_type, ex );
+        }
+        }
+    }
+    
+    static int compiler_dnode_is_reference( COMPILER *cc, DNODE *dnode )
+    {
+                } else {
+                    if( tnode_is_reference( var_type )) {
+                    compiler_emit( cc, ex, "\tc", PLDGA );
+                    } else {
+                    compiler_emit( cc, ex, "\tc", LDGA );
+                    }
+                }
+                } else {
+                yyerrorf( "can only fetch variables either from the "
+                      "current scope of from the scope 0" );
+                }
+            }
+            } else if( fallback_opcode == LD ) {
+            if( dnode_scope( varnode ) == compiler_current_scope( cc )) {
+                if( tnode_is_reference( var_type )) {
+                            if(compiler_get_last_assignment_type(cc) == AT_MOVE_TO_ROOT){
+                                compiler_emit( cc, ex, "\tc", PLDM );
+                            }
+                            else{
+                                compiler_emit( cc, ex, "\tc", PLD );
+                            }
+                } else {
+                compiler_emit( cc, ex, "\tc", LD );
+                }
+            } else {
+                if( dnode_scope( varnode ) == 0 ) {
+                operator = compiler_lookup_operator( cc, var_type,
+                                                                 "ldg",
+                                                                 arity, ex );
+                if( operator ) {
+                    compiler_emit_function_call( cc, operator, NULL,
+                                  "", ex );
+                } else {
+                    if( tnode_is_reference( var_type )) {
+                    compiler_emit( cc, ex, "\tc", PLDG );
+                    } else {
+    make[3]: Entering directory '/home/saulius/work/compilers/starta/libraries/src/vectors'
+    make[3]: Nothing to be done for 'all'.
+    make[3]: Leaving directory '/home/saulius/work/compilers/starta/libraries/src/vectors'
+    make[2]: Leaving directory '/home/saulius/work/compilers/starta/libraries/src'
+    make[1]: Leaving directory '/home/saulius/work/compilers/starta/libraries'
+    243:int enode_is_reference( ENODE *expr )
+    244-{
+    245-    assert( expr );
+    246-
+    247-    if( enode_has_flags( expr, EF_VARADDR_EXPR )) {
+    248-    if( !expr->value.variable ) {
+    249-        return 0;
+    250-    } else {
+    251-        TNODE *tnode = dnode_type( expr->value.variable );
+    252-        return tnode && tnode_is_reference( tnode );
+    253-    }
+    254-    } else {
+    255-    if( !expr->value.expr_type ) {
+    256-        return 0;
+    257-    } else {
+    2201:static void compiler_compile_next_exception( COMPILER *c,
+    4509:static void compiler_compile_next( COMPILER *c,
+    ✓ • 0ms
+
+## Activity
+
+    $ rg -n 'static void compiler_compile_load_variable_value|static void compiler_compile_sti\(' grammar.y; sed -n '5610,5655p;3708,3738p;15185,15243p' grammar.y; sed -n '1788,1805p' dnode.c; rg -n 'static void compiler_vartab_insert_named_vars' grammar.y
+    3733:static void compiler_compile_sti( COMPILER *cc, cexception_t *ex )
+    5614:static void compiler_compile_load_variable_value( COMPILER *cc,
+            compiler_emit_function_call( cc, od.operator, NULL, "\n", &inner );
+            compiler_check_operator_retvals( cc, &od, 0, 0 );
+            } else {
+                    ssize_t expr_size = expr_type ? tnode_size( expr_type ) : 0;
+            if( expr_type && tnode_kind( expr_type ) == TK_PLACEHOLDER ) {
+                compiler_emit( cc, &inner, "\tc\n", GSTI );
+                    } else if( expr_type && tnode_is_reference( expr_type )) {
+                compiler_emit( cc, &inner, "\tc\n", PSTI );
+            } else {
+                compiler_emit( cc, &inner, "\tcs\n", STI, &expr_size );
+            }
+            }
+        }
+        }
+        cexception_catch {
+        delete_enode( top1 );
+        delete_enode( top2 );
+            delete_typetab( generic_types );
+        cexception_reraise( inner, ex );
+        }
+        delete_enode( top1 );
+        delete_enode( top2 );
+        delete_typetab( generic_types );
+    }
+    
+    static void compiler_compile_sti( COMPILER *cc, cexception_t *ex )
+    {
+        compiler_compile_sti_for_assign_or_init( cc, /*is_init =*/ 0, ex);
+    }
+    
+    static void compiler_make_stack_top_element_type( COMPILER *cc )
+        compiler_push_error_type( cc, ex );
+        }
+    }
+    
+    static void compiler_compile_load_variable_value( COMPILER *cc,
+                                                      DNODE *varnode,
+                                                      cexception_t *ex )
+    {
+        compiler_compile_ld( cc, varnode, "ld", LD, NULL, ex );
+    }
+    
+    static void compiler_compile_load_function_address( COMPILER *cc,
+                                                        DNODE *varnode,
+                                                        cexception_t *ex )
+    {
+        compiler_compile_ld( cc, varnode, "ldfn", LDFN, NULL, ex );
+    }
+    
+    static void compiler_compile_load_variable_address( COMPILER *cc,
+                                                        DNODE *varnode,
+                                                        cexception_t *ex )
+    {
+        compiler_compile_ld( cc, varnode, "lda", LDA, new_tnode_addressof, ex );
+    }
+    
+    static void compiler_fixup_function_calls( THRCODE *tc, DNODE *funct )
+    {
+        char *name;
+        int address;
+    
+        assert( funct );
+        name = dnode_name( funct );
+        address = dnode_offset( funct );
+    
+        if( name ) {
+            thrcode_fixup_function_calls( tc, name, address );
+        }
+    }
+    
+    static void compiler_compile_function_thrcode( COMPILER *cc )
+    {
+        assert( cc );
+        assert( cc->thrcode != cc->function_thrcode );
+        delete_thrcode( cc->thrcode );
+        cc->thrcode = share_thrcode( cc->function_thrcode );
+    }
+    | '[' labeled_for lvariable
+      {
+          char * label = obtain_string_from_strpool( compiler->strpool, $2 );
+          compiler_push_loop( compiler, /* loop_label = */ label,
+                              /* ncounters = */ 2, px );
+          dnode_set_flags( compiler->loops, DF_LOOP_HAS_VAL );
+          freex( label );
+          /* stack now: ..., lvariable_address */
+      }
+        _IN expression
+      {
+          /* stack now: ..., lvariable_address, array_last_ptr == array */
+          compiler_push_thrcode( compiler, px );
+      }
+     ':' expression ']'
+      {
+          /* Compile array allocation: */
+          compiler_swap_thrcodes( compiler );
+          compiler_compile_dup( compiler, px );
+          compiler_emit( compiler, px, "\tc\n", CLONE );
+          /* ..., lvariable_address, array_last_ptr == array, new_array */
+          compiler_compile_rot( compiler, px );
+          /* ..., new_array, lvariable_address, array_last_ptr */
+          /* Will return here in the next loop iteration: */
+          compiler_push_current_address( compiler, px );
+    
+          /* Store the current array element into the loop variable: */
+          compiler_compile_over( compiler, px );
+          compiler_compile_over( compiler, px );
+          compiler_make_stack_top_element_type( compiler );
+          compiler_make_stack_top_addressof( compiler, px );
+          compiler_compile_ldi( compiler, px );
+          compiler_compile_sti( compiler, px );
+    
+          compiler_emit( compiler, px, "\n" );
+          /* ..., new_array, lvariable_address, array_last_ptr */
+    
+          compiler_merge_top_thrcodes( compiler, px );
+          /* ..., new_array, lvariable_address, array_last_ptr, expression */
+    
+          /* Store array element: */
+          compiler_compile_peek( compiler, 4, px );
+          compiler_make_stack_top_element_type( compiler );
+          compiler_make_stack_top_addressof( compiler, px );
+          compiler_compile_swap( compiler, px );
+          compiler_compile_sti( compiler, px );
+          /* ..., new_array, lvariable_address, array_last_ptr */
+          /* Advance the target array pointer: */
+          compiler_compile_rot( compiler, px );
+          compiler_compile_rot( compiler, px );
+          /* ..., lvariable_address, array_last_ptr, new_array */
+          compiler_emit( compiler, px, "\tcIc\n", LDC, 1, INDEX );
+    
+          compiler_compile_rot( compiler, px );
+          /* ..., new_array, lvariable_address, array_last_ptr */
+    
+          /* Finish the comprehension 'for' loop: */
+          // compiler_fixup_here( compiler );
+          compiler_fixup_op_continue( compiler, px );
+            share_dnode(unaliased_dnode);
+            cvector_push_back(local_dnode->dnode_aliases_to_unaliased, unaliased_dnode);
+        }
+    }
+    
+    DNODE *dnode_unaliased_first_local_alias( DNODE *unaliased_dnode ){
+        ssize_t total_potential_aliases = cvector_size(unaliased_dnode->dnode_aliases_to_local);
+        if(total_potential_aliases > 0){
+            return *cvector_front(unaliased_dnode->dnode_aliases_to_local);
+        }
+        return NULL;
+    }
+    1869:static void compiler_vartab_insert_named_vars( COMPILER *cc,
+    ✓ • 0ms
+
+## Activity
+
+    $ python3 - <<'PY'
+        from pathlib import Path
+        p=Path('grammar.y')
+        s=p.read_text()
+        s=s.replace('    dnode_insert_aliases(dnode_unaliased, lhs_variable);','    if( dnode_unaliased && dnode_has_flags( dnode_unaliased, DF_IS_UNALIASED )) {\n        dnode_insert_aliases( dnode_unaliased, lhs_variable );\n    }',1)
+        s=s.replace('    DNODE* dnode_local = dnode_unaliased_first_local_alias(dnode_unaliased);\n    if(dnode_unaliased == NULL || dnode_local == NULL){','    if( !dnode_unaliased ) return;\n    DNODE* dnode_local = dnode_unaliased_first_local_alias(dnode_unaliased);\n    if( !dnode_local ){',1)
+        a=s.index('    compiler_compile_variable_assignment_or_init(', s.index('static void compiler_compile_variable_assignment( COMPILER'))
+        s=s[:a]+'''    if( variable && dnode_has_flags( variable, DF_READONLY_ITERATOR )) {
+                yyerrorf( "cannot assign to readonly loop variable '%s'", dnode_name( variable ));
+                compiler_drop_top_expression( cc );
+                return;
+            }
+        '''+s[a:]
+        s=s.replace('dnode_has_flags( $1, DF_IS_READONLY )) {\n              yyerrorf( "may not', 'dnode_has_flags( $1, DF_IS_READONLY | DF_READONLY_ITERATOR )) {\n              yyerrorf( "may not')
+        a=s.index('static void compiler_fixup_function_calls')
+        s=s[:a]+'''/* The stack top is a duplicate of the collection's current pointer. */
+        static void compiler_make_iteration_element_address(
+            COMPILER *cc, ENODE *collection, cexception_t *ex )
+        {
+            dnode_flag_t qualifier = dnode_keyword_flags(
+                tnode_array_element( enode_type( collection )));
+            enode_append_enode_keyword_flags( cc->e_stack, collection );
+            compiler_make_stack_top_element_type( cc );
+            compiler_make_stack_top_addressof( cc, ex );
+            enode_apply_array_element_qualifier( cc->e_stack, qualifier );
+            if( !enode_count_total_shared_state_keyword_flags( enode_flags( cc->e_stack ))) {
+                enode_set_flags( cc->e_stack, EF_IS_MUTABLE );
+            }
+            enode_set_flags( cc->e_stack, EF_IS_VARIABLE );
+            enode_set_dnode_variable( cc->e_stack, enode_reference_variable( collection ));
+        }
+        
+        static void compiler_load_iteration_element(
+            COMPILER *cc, ENODE *collection, cexception_t *ex )
+        {
+            TNODE *aggregate_type = enode_type( collection );
+            compiler_make_iteration_element_address( cc, collection, ex );
+            if( tnode_kind( aggregate_type ) == TK_ARRAY ) {
+                compiler_compile_ldi( cc, ex );
+            } else {
+                compiler_emit( cc, ex, "\\tc\\n", GLDI );
+                compiler_stack_top_dereference( cc );
+            }
+        }
+        
+        static void compiler_declare_iteration_variable(
+            COMPILER *cc, DNODE *variable, cexception_t *ex )
+        {
+            TNODE *aggregate_type = enode_type( cc->e_stack );
+            TNODE *element_type = aggregate_type ? tnode_element_type( aggregate_type ) : NULL;
+            if( !dnode_type( variable ) && element_type ) {
+                dnode_append_type( variable, share_tnode( element_type ));
+                dnode_assign_offset( variable, &cc->local_offset );
+            }
+            if( dnode_has_flags( variable, DF_IS_READONLY | DF_IS_IMMUTABLE | DF_IS_READLOCAL )) {
+                dnode_set_flags( variable, DF_READONLY_ITERATOR );
+            }
+        
+            DNODE *volatile shared_variable = share_dnode( variable );
+            cexception_t inner;
+            cexception_guard( inner ) {
+                compiler_vartab_insert_named_vars( cc, &shared_variable, &inner );
+            }
+            cexception_catch {
+                delete_dnode( shared_variable );
+                cexception_reraise( inner, ex );
+            }
+            delete_dnode( shared_variable );
+        }
+        
+        static void compiler_initialise_iteration_variable(
+            COMPILER *cc, DNODE *variable, cexception_t *ex )
+        {
+            ENODE *collection = cc->e_stack;
+            compiler_compile_dup( cc, ex );
+            compiler_load_iteration_element( cc, collection, ex );
+            compiler_push_assignment_type( cc, AT_COPY_TO_ROOT );
+            compiler_compile_variable_initialisation( cc, variable, ex );
+            compiler_pop_assignment_type( cc );
+        }
+        
+        static void compiler_write_back_iteration_variable(
+            COMPILER *cc, DNODE *variable, cexception_t *ex )
+        {
+            if( dnode_has_flags( variable, DF_READONLY_ITERATOR )) return;
+        
+            ENODE *collection = cc->e_stack;
+            TNODE *aggregate_type = enode_type( collection );
+            compiler_compile_dup( cc, ex );
+            compiler_make_iteration_element_address( cc, collection, ex );
+            compiler_compile_load_variable_value( cc, variable, ex );
+            if( tnode_kind( aggregate_type ) == TK_ARRAY ) {
+                compiler_push_assignment_type( cc, AT_COPY_TO_COMPONENT );
+                compiler_compile_sti( cc, ex );
+                compiler_pop_assignment_type( cc );
+            } else {
+                ENODE *value = cc->e_stack;
+                ENODE *address = enode_next( value );
+                check_assignment_allowed_with_keywords_to_component(
+                    value, address, tnode_element_type( enode_type( address )),
+                    AT_COPY_TO_COMPONENT );
+                compiler_emit( cc, ex, "\\tc\\n", GSTI );
+                compiler_drop_top_expression( cc );
+                compiler_drop_top_expression( cc );
+            }
+        }
+        
+        static void compiler_copy_iteration_element( COMPILER *cc, cexception_t *ex )
+        {
+            ENODE *collection = cc->e_stack;
+            compiler_compile_over( cc, ex );
+            compiler_compile_over( cc, ex );
+            compiler_load_iteration_element( cc, collection, ex );
+            compiler_push_assignment_type( cc, AT_COPY_TO_COMPONENT );
+            compiler_compile_sti( cc, ex );
+            compiler_pop_assignment_type( cc );
+        }
+        
+        static void compiler_write_back_iteration_lvalue( COMPILER *cc, cexception_t *ex )
+        {
+            ENODE *collection = cc->e_stack;
+            ENODE *target = enode_next( collection );
+            if( enode_has_flags( target, EF_IS_READONLY | EF_IS_IMMUTABLE | EF_IS_READLOCAL )) {
+                return;
+            }
+        
+            compiler_compile_over( cc, ex );
+            compiler_compile_over( cc, ex );
+            compiler_make_iteration_element_address( cc, collection, ex );
+            compiler_compile_swap( cc, ex );
+            compiler_compile_ldi( cc, ex );
+            compiler_push_assignment_type( cc, AT_COPY_TO_COMPONENT );
+            compiler_compile_sti( cc, ex );
+            compiler_pop_assignment_type( cc );
+        }
+        
+        '''+s[a:]
+        # Both forms of a declared foreach loop use the same binding and write-back.
+        for sep, var in [('_IN expression', '$3'), ("in_loop_separator expression ')'", '$4')]:
+            a=s.index(f'    {sep}\n      {{\n\tDNODE *volatile loop_counter_var')
+            b=s.index(f'        {var} = NULL;',a)
+            s=s[:a]+f'''    {sep}
+              {{
+                ssize_t neg_element_size = -1;
+                ssize_t zero = 0;
+        
+                compiler_declare_iteration_variable( compiler, {var}, px );
+                compiler_emit( compiler, px, "\\tce\\n", OFFSET, &neg_element_size );
+                compiler_push_relative_fixup( compiler, px );
+                compiler_emit( compiler, px, "\\tce\\n", JMP, &zero );
+                compiler_push_current_address( compiler, px );
+                compiler_initialise_iteration_variable( compiler, {var}, px );
+              }}
+            loop_body
+              {{
+                DNODE *loop_counter_var = {var};
+                compiler_write_back_iteration_variable( compiler, loop_counter_var, px );
+        
+        '''+s[b:]
+        # Replace both copies through an existing lvalue, preserving their scope handling.
+        a=s.index('  | labeled_for lvariable _IN')
+        b=s.index('  | _TRY',a)
+        t=s[a:b]
+        t=t.replace('        // FIXME: need to detect if it\'s copy to root or copy to component\n        compiler_push_assignment_type(compiler, AT_COPY_TO_COMPONENT);\n','')
+        import re
+        t,n=re.subn(r'        compiler_compile_over\( compiler, px \);\n        compiler_compile_over\( compiler, px \);\n        compiler_make_stack_top_element_type\( compiler \);\n        compiler_make_stack_top_addressof\( compiler, px \);\n        compiler_compile_ldi\( compiler, px \);\n        compiler_compile_sti\( compiler, px \);(?:\n        compiler_pop_assignment_type\(compiler\);)?', '        compiler_copy_iteration_element( compiler, px );', t)
+        assert n==2
+        t,n=re.subn(r'        /\* stack now:\n           \.\.\., lvariable_address, array_current_ptr \*/\n        ENODE \*loop_var =.*?\n        }', '        compiler_write_back_iteration_lvalue( compiler, px );',t,flags=re.S)
+        assert n==2
+        s=s[:a]+t+s[b:]
+        # Comprehensions only copy into the iteration variable.
+        a=s.index("  | '[' labeled_for variable_declaration_keyword for_variable_declaration\n    {\n        dnode_flag_t variable_keyword_flags",s.index('/* Finish the comprehension'))
+        a=s.index("    _IN expression ':'\n    {",a)
+        b=s.index("    expression ']'",a)
+        s=s[:a]+'''    _IN expression ':'
+            {
+                compiler_declare_iteration_variable( compiler, $4, px );
+                compiler_push_thrcode( compiler, px );
+            }
+        '''+s[b:]
+        a=s.index('        /* Store the current array element into the loop variable: */',a)
+        b=s.index('        compiler_emit( compiler, px, "\\n" );',a)
+        s=s[:a]+'''        compiler_initialise_iteration_variable( compiler, $4, px );
+                dispose_dnode( &$4 );
+        
+        '''+s[b:]
+        a=s.index("| '[' labeled_for lvariable\n  {",s.index('array_expression\n  :'))
+        # Only the lvalue comprehension with an IN clause needs a component copy.
+        a=s.index('      /* Store the current array element into the loop variable: */',s.index(" ':' expression ']'",s.index('    _IN expression\n',a)))
+        b=s.index('      compiler_emit( compiler, px, "\\n" );',a)
+        s=s[:a]+'''      compiler_copy_iteration_element( compiler, px );
+        
+        '''+s[b:]
+        p.write_text(s)
+        p=Path('dnode.h')
+        s=p.read_text().replace('    DF_IS_FINAL = 0x8000, /* Final variables can only be assigned once (keyword idea from Java) */','    DF_IS_FINAL = 0x8000, /* Final variables can only be assigned once (keyword idea from Java) */\n    DF_READONLY_ITERATOR = 0x10000, /* Read-only loop binding with implicit initialisation. */')
+        p.write_text(s)
+        PY
+        make CC=/usr/bin/gcc GCC=/usr/bin/gcc LD=/usr/bin/ld -j8 tests > /tmp/starta-loop-first.log 2>&1
+    ✓ • 2.95s
+
+## Activity
+
+    $ sed -n '140,172p' enode.c; tail -15 /tmp/starta-loop-first.log; rg -n '^M|^\?' <(svn status) | head -60; sed -n '2720,2765p' grammar.y
+        if( enode->flags & EF_VARADDR_EXPR ) {
+        return enode->value.variable;
+        } else {
+        return NULL;
+        }
+    }
+    
+    DNODE *enode_reference_variable( ENODE *enode )
+    {
+        return enode->variable;
+    }
+    
+    void enode_set_dnode_variable( ENODE *enode, DNODE *dnode )
+    {
+        if(enode->variable != NULL){
+            delete_dnode(enode->variable);
+        }
+        enode->variable = dnode;
+        share_dnode(dnode);
+    }
+    
+    ENODE *enode_next( ENODE *enode )
+    {
+        assert( enode );
+        return enode->next;
+    }
+    
+    int enode_size( ENODE *enode )
+    {
+        assert( enode );
+        if( enode->value.expr_type ) {
+        return tnode_size( enode->value.expr_type );
+        } else {
+    readstdin_filename010:         OK
+    readstdin_filename011:         OK
+    readstdinop001:                readstdinscopes001:            OK
+    readword001:                   OK
+    split-default001:              OK
+    split-empty001:                OK
+    starta001:                     OK
+    OK
+    startargs001:                  OK
+    OK
+    OK
+    OK
+    OK
+    OK
+    OK
+    1:?       .aws
+    2:?       .codex
+    3:?       .git
+    4:M       dnode.h
+    5:M       grammar.y
+                } else {
+                    retval_tnode = share_tnode( retval_dnode_type );
+                }
+                retval_enode = new_enode_return_value( retval_tnode, &inner );
+                enode_append_from_dnode_keyword_flags(retval_enode, retval_dnode);
+                enode_set_dnode_variable( retval_enode, retval_dnode );
+                enode_list_push( &cc->e_stack, retval_enode );
+                retval_tnode = NULL;
+                retval_enode = NULL;
+            }
+        }
+        cexception_catch {
+            delete_tnode( retval_tnode );
+            delete_enode( retval_enode );
+            cexception_reraise( inner, ex );
+        }
+    }
+    
+    static DNODE* compiler_lookup_conversion( COMPILER *cc,
+                                              TNODE *target_type,
+                                              TNODE *src_type )
+    {
+        TLIST *conversion_argument = NULL;
+        TNODE *source_type = src_type;
+        cexception_t *ex = NULL; /* FIXME: make 'ex' an argument */
+    
+    #if 0
+        printf( ">>> looking up conversion from '%s' to '%s'\n",
+                target_type ? tnode_name(src_type) : "<null>",
+                target_type ? tnode_name(target_type) : "<null>" );
+    #endif
+    
+        tlist_push_tnode( &conversion_argument, &source_type, ex );
+    
+        DNODE *conversion_dnode =
+            target_type ?
+            vartab_lookup_operator( cc->operators, tnode_name( target_type ),
+                                    conversion_argument ) : NULL;
+    
+        tlist_pop_data( &conversion_argument );
+        delete_tlist( conversion_argument );
+    
+        if( conversion_dnode ) {
+            return conversion_dnode;
+        } else {
+            return tnode_lookup_conversion( target_type, src_type );
+    ✓ • 0ms
+
+## Activity
+
+    $ make failed; find shoutputs/diff -name '*.diff' -size +0; ./sl bugs/loop-element-changes-readonly-array.snl -I modules -I . -G; rg -n 'DNODE \*share_dnode' -A8 dnode.c; rg -n 'enode_append_to_dnode_keyword_flags' --glob '*.[chy]'
+    ./outputs/diff/clone002.diff
+    ./outputs/diff/clone004.diff
+    ./outputs/diff/err-clone002.diff
+    ./outputs/diff/err-readonly006.diff
+    ./outputs/diff/err-selective017.diff
+    ./outputs/diff/err-selective017b.diff
+    ./outputs/diff/keywords022.diff
+    ./outputs/diff/push014.diff
+    ./outputs/diff/push014a.diff
+    ./outputs/diff/readonly013.diff
+    ./sl: bugs/loop-element-changes-readonly-array.snl(17,5): ERROR, cannot modify readonly value
+        enddo;
+        ^
+    ./sl: bugs/loop-element-changes-readonly-array.snl(29,5): ERROR, cannot modify readonly value
+        enddo;
+        ^
+    ./sl: 2 error(s) detected
+    
+    691:DNODE *share_dnode( DNODE* node )
+    692-{
+    693-    if( node ) {
+    694-        node->rcount ++;
+    695-
+    696-#if USE_STACK_TRACES && USE_SERNO
+    697-        void *buffer[100];
+    698-        char **strings;
+    699-        int ntraces;
+    enode.c:398:void enode_append_to_dnode_keyword_flags( ENODE *enode, DNODE *dnode )
+    enode.h:115:void enode_append_to_dnode_keyword_flags( ENODE *enode, DNODE *dnode );
+    ✓ • 0ms
+
+## Activity
+
+    $ for f in $(make failed); do printf '%s\n' "$f"; sed -n '1,100p' "$f"; done; rg -n 'foreach|for\s*\(' inputs/{clone002,clone004,err-clone002,err-readonly006,err-selective017,err-selective017b,keywords022,push014,push014a,readonly013}.snl
+    ./outputs/diff/clone002.diff
+    --- ./outputs/out/clone002.out    2026-11-29 19:26:04.979778059 +0200
+    +++ -    2026-11-29 19:57:08.367452211 +0200
+    @@ -1,5 +1,5 @@
+    -Se
+    -H
+    -60
+    -40
+    -0
+    +./sl: inputs/clone002.snl(45,5): ERROR, cannot modify readonly value
+    +    enddo;
+    +    ^
+    +./sl: 1 error(s) detected
+    +
+    ./outputs/diff/clone004.diff
+    --- ./outputs/out/clone004.out    2026-11-29 19:26:04.987778518 +0200
+    +++ -    2026-11-29 19:57:08.365856854 +0200
+    @@ -1,5 +1,5 @@
+    -Se
+    -H
+    -60
+    -40
+    -0
+    +./sl: inputs/clone004.snl(51,5): ERROR, cannot modify readonly value
+    +    enddo;
+    +    ^
+    +./sl: 1 error(s) detected
+    +
+    ./outputs/diff/err-clone002.diff
+    --- ./outputs/out/err-clone002.out    2026-11-29 19:26:05.547810495 +0200
+    +++ -    2026-11-29 19:57:08.499258523 +0200
+    @@ -1,5 +1,8 @@
+     ./sl: inputs/err-clone002.snl(36,39): ERROR, only references sould be cloned with '[]' operator
+     foreach var atom in n { atom = atom[] }
+                                           ^
+    -./sl: 1 error(s) detected
+    +./sl: inputs/err-clone002.snl(48,5): ERROR, cannot modify readonly value
+    +    enddo;
+    +    ^
+    +./sl: 2 error(s) detected
+    
+    ./outputs/diff/err-readonly006.diff
+    --- ./outputs/out/err-readonly006.out    2026-11-29 19:26:06.355856583 +0200
+    +++ -    2026-11-29 19:57:08.676384784 +0200
+    @@ -1,4 +1,8 @@
+    -60
+    -60
+    -0
+    -0
+    +./sl: inputs/err-readonly006.snl(19,5): ERROR, cannot modify readonly value
+    +    enddo;
+    +    ^
+    +./sl: inputs/err-readonly006.snl(31,5): ERROR, cannot modify readonly value
+    +    enddo;
+    +    ^
+    +./sl: 2 error(s) detected
+    +
+    ./outputs/diff/err-selective017.diff
+    --- ./outputs/out/err-selective017.out    2026-11-29 19:26:06.435861140 +0200
+    +++ -    2026-11-29 19:57:08.698881841 +0200
+    @@ -1,5 +1,8 @@
+     ./sl: inputs/err-selective017.snl(23,19): ERROR, cannot declare 'for' loop variable 'e' of a nominal type 'T'
+         foreach var T e in a do
+                       ^
+    -./sl: 1 error(s) detected
+    +./sl: inputs/err-selective017.snl(25,5): ERROR, cannot modify readonly value
+    +    enddo
+    +    ^
+    +./sl: 2 error(s) detected
+    
+    ./outputs/diff/err-selective017b.diff
+    --- ./outputs/out/err-selective017b.out    2026-11-29 19:26:06.439861367 +0200
+    +++ -    2026-11-29 19:57:08.699387479 +0200
+    @@ -1,5 +1,8 @@
+     ./sl: inputs/err-selective017b.snl(23,19): ERROR, cannot declare 'for' loop variable 'e' of a nominal type 'T'
+         foreach var T e in a do
+                       ^
+    -./sl: 1 error(s) detected
+    +./sl: inputs/err-selective017b.snl(25,5): ERROR, cannot modify readonly value
+    +    enddo
+    +    ^
+    +./sl: 2 error(s) detected
+    
+    ./outputs/diff/keywords022.diff
+    --- ./outputs/out/keywords022.out    2026-11-29 19:26:07.495921449 +0200
+    +++ -    2026-11-29 19:57:09.039362729 +0200
+    @@ -13,6 +13,12 @@
+     ./sl: inputs/keywords022.snl(70,13): ERROR, Cannot perform move operation, because 'b' might have mutable alias to 'a'.
+         f(a, <-a); // ERROR
+                 ^
+    +./sl: inputs/keywords022.snl(85,25): ERROR, Cannot perform move operation, because 'b' might have mutable alias to 'a'.
+    +        immutable c <- a; // FIXME: Should be ERROR
+    +                        ^
+    +./sl: inputs/keywords022.snl(86,5): ERROR, incompatible keywords for assignment to component - 'unaliased.component = local' is not allowed.
+    +    }
+    +    ^
+     ./sl: inputs/keywords022.snl(99,26): ERROR, Cannot perform move operation, because 'e' might have mutable alias to 'a'.
+             immutable c2 <- a; // ERROR
+                              ^
+    @@ -49,5 +55,5 @@
+     ./sl: inputs/keywords022.snl(236,28): ERROR, Cannot perform move operation, because 'b' might have mutable alias to 'd'.
+             immutable ic <- d.b; // ERROR
+                                ^
+    -./sl: 17 error(s) detected
+    +./sl: 19 error(s) detected
+    
+    ./outputs/diff/push014.diff
+    --- ./outputs/out/push014.out    2026-11-29 19:26:08.635986134 +0200
+    +++ -    2026-11-29 19:57:09.504723796 +0200
+    @@ -7,5 +7,8 @@
+     ./sl: inputs/push014.snl(17,19): ERROR, cannot declare 'for' loop variable 'e' of a nominal type 'T'
+         foreach var T e in a do
+                       ^
+    -./sl: 3 error(s) detected
+    +./sl: inputs/push014.snl(19,5): ERROR, cannot modify readonly value
+    +    enddo
+    +    ^
+    +./sl: 4 error(s) detected
+    
+    ./outputs/diff/push014a.diff
+    --- ./outputs/out/push014a.out    2026-11-29 19:26:08.639986361 +0200
+    +++ -    2026-11-29 19:57:09.507329880 +0200
+    @@ -7,5 +7,8 @@
+     ./sl: inputs/push014a.snl(17,19): ERROR, cannot declare 'for' loop variable 'e' of a nominal type 'T'
+         foreach var T e in a do
+                       ^
+    -./sl: 3 error(s) detected
+    +./sl: inputs/push014a.snl(19,5): ERROR, cannot modify readonly value
+    +    enddo
+    +    ^
+    +./sl: 4 error(s) detected
+    
+    ./outputs/diff/readonly013.diff
+    --- ./outputs/out/readonly013.out    2026-11-29 19:26:08.691989308 +0200
+    +++ -    2026-11-29 19:57:09.522464357 +0200
+    @@ -1,8 +1,8 @@
+     ./sl: inputs/readonly013.snl(9,12): ERROR, cannot modify readonly value
+     m[0] = -234;
+                ^
+    -./sl: inputs/readonly013.snl(13,7): ERROR, may not increment readonly variable 'e'
+    -    e ++;
+    -      ^
+    +./sl: inputs/readonly013.snl(15,1): ERROR, cannot modify readonly value
+    +enddo
+    +^
+     ./sl: 2 error(s) detected
+    
+    inputs/clone004.snl:49:    foreach var element in m do
+    inputs/readonly013.snl:11:foreach var e in m do
+    inputs/push014a.snl:17:    foreach var T e in a do
+    inputs/clone002.snl:33:foreach var atom in m { atom = atom[] }
+    inputs/clone002.snl:43:    foreach var element in m do
+    inputs/err-readonly006.snl:17:    foreach var element in m do
+    inputs/err-readonly006.snl:28:    foreach var element in m do
+    inputs/keywords022.snl:84:    for (local b in a) {
+    inputs/err-clone002.snl:36:foreach var atom in n { atom = atom[] }
+    inputs/err-clone002.snl:46:    foreach var element in m do
+    inputs/push014.snl:17:    foreach var T e in a do
+    inputs/err-selective017b.snl:23:    foreach var T e in a do
+    inputs/err-selective017.snl:23:    foreach var T e in a do
+    ✓ • 0ms
+
+## Activity
+
+    $ sed -n '75,91p' inputs/keywords022.snl; cat inputs/err-readonly006.snl; cat AGENTS.md | tail -16; rg -n '^.*enode_has_flags\(' enode.c | head
+            immutable d <- c; // OK, at call site 'b' and 'c' are not allowed to be aliased
+        }
+    
+        unaliased a = new C;
+        f(<-a, a); // OK
+    }
+    {
+        type C = null class {}
+        unaliased a = [new C];
+        for (local b in a) {
+            immutable c <- a; // FIXME: Should be ERROR
+        }
+    }
+    {
+        type C = null class {}
+        function f(local c : C) : local C {
+            return c; // OK
+    //--*- Java -*--
+    // Compiler tests
+    //
+    //
+    // Test import of modules (only module name is imported, not the names
+    // it provides -- these must be mentioned explicitely with the package
+    // name when used.
+    //
+    
+    use * from std;
+    
+    var m, n = new double[200], [ 10.0D, 20.0D, 30.0D ];
+    
+    function f( m : array of double ) : double
+    begin
+        var sum : double;
+        foreach var element in m do
+            sum += element
+        enddo;
+        return sum
+    end;
+    
+    . f( n );
+    
+    function f2( m : array of double ) : double
+    begin
+        var sum : double;
+        foreach var element in m do
+            sum += element;
+            element = 0; // TODO: Fix this, should not be allowed
+        enddo;
+    
+        return sum
+    end;
+    
+    . f2 ( n );
+    . n [0];
+    . n [1];
+    - `./starta -I modules t.snl` runs a local program. Add `-c` to compile it without running it.
+    - `make tests` runs both the language and shell regression suites. Run `make failed` afterward to list nonempty diffs.
+    
+    ## Coding Style
+    
+    Match the surrounding code. Use four-column indentation levels in C, lowercase snake_case for functions and variables, and uppercase names for macros and existing opaque node types such as `DNODE`. Follow the local brace and continuation style in files that mix tabs and spaces. Make parser, lexer, and opcode changes in their source definitions or templates so the build can regenerate derived files.
+    
+    ## Testing
+    
+    Check the baseline with `make tests` and `make failed` before editing. Resolve failures before unrelated changes. Add new behavior in a separate numbered case such as `inputs/arithm001.snl`, with matching expected output under `outputs/out/`. For CLI or environment behavior, use an executable script in `shtests/` and a matching baseline in `shoutputs/out/`. To rerun one language case, use `make outputs/diff/arithm001.diff -W sl`.
+    
+    ## Commits and Review
+    
+    This checkout uses Subversion. Keep commits focused and review them with `svn status` and `svn diff`. Start the log message with a concise description of the change. Recent entries often use an opening such as “Adding a test for…” or “Fixing type compatibility…” Add the reason or observable effect when it helps explain the change. For merges, name the source branch and destination, and record which interpreter variants were tested when relevant (see r5061).
+    
+    In a review request, describe the behavior change, include a reproducer or related issue when available, and report the test commands and results.
+    189:int enode_has_flags( ENODE *enode, enode_flag_t flags )
+    239:    enode_has_flags( enode, EF_RETURN_VALUE ) &&
+    240:    enode_has_flags( enode, EF_GUARDING_ARG );
+    247:    if( enode_has_flags( expr, EF_VARADDR_EXPR )) {
+    267:    if( enode_has_flags( expr, EF_VARADDR_EXPR )) {
+    376:    int writable = !enode_has_flags( enode, EF_IS_READONLY | EF_IS_IMMUTABLE |
+    402:    if( enode_has_flags( enode, EF_IS_READONLY )) {
+    406:    if( enode_has_flags( enode, EF_IS_IMMUTABLE )) {
+    410:    if( enode_has_flags( enode, EF_IS_UNALIASED )) {
+    414:    if( enode_has_flags( enode, EF_IS_LOCAL )) {
+    ✓ • 0ms
+
+## Activity
+
+    $ sed -n '2654,2729p' grammar.y; sed -n '3628,3647p' grammar.y; cat inputs/readonly013.snl
+            if( !is_bytecode ) {
+            compiler_emit( cc, ex, "\n\tc\n", POPFRM );
+            }
+        }
+        if( fixup_values ) {
+            compiler_fixup_inlined_function( cc, function, fixup_values,
+                                                 code_start );
+        }
+        } else {
+        TNODE *fn_tnode = function ? dnode_type( function ) : NULL;
+            type_kind_t fn_kind = fn_tnode ? tnode_kind( fn_tnode ) : TK_NONE;
+    
+        if( fn_kind == TK_FUNCTION_REF || fn_kind == TK_CLOSURE ) {
+            compiler_emit( cc, ex, "\tc\n", ICALL );
+        } else if( fn_tnode && tnode_kind( fn_tnode ) == TK_METHOD ) {
+            char *fn_name = dnode_name( function );
+            ssize_t fn_address = dnode_offset( function );
+            ssize_t interface_nr = tnode_interface_number( fn_tnode );
+                if( cc->current_interface_nr < 0 ) {
+                    interface_nr = cc->current_interface_nr - 1;
+                }
+            compiler_emit( cc, ex, "\tceeN\n", VCALL,
+                &interface_nr, &fn_address, fn_name );
+        } else {
+            char *fn_name = dnode_name( function );
+            ssize_t fn_address = dnode_offset( function );
+            ssize_t zero = 0;
+            if( fn_address == 0 && fn_name ) {
+            thrcode_push_forward_function( cc->thrcode, fn_name,
+                               thrcode_length( cc->thrcode ) + 1,
+                               ex );
+            compiler_emit( cc, ex, "\tceN\n", CALL, &zero, fn_name );
+            } else {
+            /* ssize_t code_length = thrcode_length( compiler->thrcode ); */
+            /* fn_address -= code_length; */
+            compiler_emit( cc, ex, "\tceN\n", CALL, &fn_address, fn_name );
+            }
+        }
+        }
+    }
+    
+    static void compiler_push_function_retvals( COMPILER *cc, DNODE *function,
+                                                TYPETAB *generic_types,
+                                                cexception_t *ex )
+    {
+        cexception_t inner;
+        TNODE *function_tnode;
+        DNODE *retval_dnode, *function_retvals;
+        TNODE *volatile retval_tnode = NULL;
+        ENODE *volatile retval_enode = NULL;
+    
+        function_tnode = dnode_type( function );
+        function_retvals = tnode_retvals( function_tnode );
+    
+        cexception_guard( inner ) {
+            foreach_dnode( retval_dnode, function_retvals ) {
+                TNODE *retval_dnode_type = dnode_type( retval_dnode );
+                if( tnode_has_placeholder_element( retval_dnode_type )) {
+                    retval_tnode = new_tnode_implementation( retval_dnode_type,
+                                                             generic_types,
+                                                             &inner );
+                } else if( tnode_has_generic_type( retval_dnode_type )) {
+                    int has_generics = 0;
+                    retval_tnode = new_tnode_with_concrete_types
+                        ( retval_dnode_type, generic_types, &has_generics, &inner );
+                    tnode_set_flags (retval_tnode, TF_IS_EQUIVALENT);
+                } else {
+                    retval_tnode = share_tnode( retval_dnode_type );
+                }
+                retval_enode = new_enode_return_value( retval_tnode, &inner );
+                enode_append_from_dnode_keyword_flags(retval_enode, retval_dnode);
+                enode_set_dnode_variable( retval_enode, retval_dnode );
+                enode_list_push( &cc->e_stack, retval_enode );
+                retval_tnode = NULL;
+                retval_enode = NULL;
+            }
+    static int compiler_expression_is_assignment_compatible(
+        TNODE *lhs_type, ENODE *rhs_expr, TYPETAB *generic_types,
+        char *msg, ssize_t msglen, cexception_t *ex )
+    {
+        TNODE *rhs_type = enode_type( rhs_expr );
+        if( enode_has_flags( rhs_expr, EF_IS_NEWLY_ALLOCATED_VALUE ) &&
+            tnode_types_are_allocation_compatible(
+                lhs_type, rhs_type, generic_types, ex )) {
+            return 1;
+        }
+        return tnode_types_are_assignment_compatible(
+            lhs_type, rhs_type, generic_types, msg, msglen, ex );
+    }
+    
+    static void compiler_compile_sti_for_assign_or_init( COMPILER *cc, int is_init,
+                                                         cexception_t *ex )
+    {
+        cexception_t inner;
+        ENODE *expr = NULL;
+        ENODE *lval = NULL;
+    //--*- Java -*--
+    // Compiler tests
+    //
+    
+    use * from std;
+    
+    ro var m = new llong[10];
+    
+    m[0] = -234;
+    
+    foreach var e in m do
+        . e;
+        e ++;
+        e = 0; // TODO: Fix this, should not be allowed
+    enddo
+    ✓ • 0ms
+
+## Activity
+
+    $ python3 - <<'PY'
+        from pathlib import Path
+        p = Path('grammar.y')
+        s = p.read_text()
+        a = s.index('/* The stack top is a duplicate')
+        s = s[:a]+'''static int compiler_iteration_elements_are_readonly( ENODE *collection )
+        {
+            DNODE *element = tnode_array_element( enode_type( collection ));
+            return enode_has_flags( collection, EF_IS_READONLY | EF_IS_IMMUTABLE |
+                                               EF_IS_READLOCAL ) ||
+                ( dnode_keyword_flags( element ) &
+                  (DF_IS_READONLY | DF_IS_IMMUTABLE | DF_IS_READLOCAL) );
+        }
+        
+        '''+s[a:]
+        s = s.replace('    COMPILER *cc, DNODE *variable, cexception_t *ex )\n{\n    ENODE *collection = cc->e_stack;\n    compiler_compile_dup', '''    COMPILER *cc, DNODE *variable, int write_back, cexception_t *ex )
+        {
+            ENODE *collection = cc->e_stack;
+            int incompatible_write_back = write_back &&
+                !dnode_has_flags( variable, DF_READONLY_ITERATOR ) &&
+                compiler_iteration_elements_are_readonly( collection );
+            if( incompatible_write_back ) {
+                yyerrorf( "writable loop variable '%s' cannot write back to readonly elements",
+                          dnode_name( variable ));
+            }
+            compiler_compile_dup''',1)
+        s=s.replace('    compiler_push_assignment_type( cc, AT_COPY_TO_ROOT );\n    compiler_compile_variable_initialisation( cc, variable, ex );','    compiler_push_assignment_type( cc, incompatible_write_back ? AT_NONE : AT_COPY_TO_ROOT );\n    compiler_compile_variable_initialisation( cc, variable, ex );',1)
+        s=s.replace('    if( dnode_has_flags( variable, DF_READONLY_ITERATOR )) return;\n\n    ENODE *collection = cc->e_stack;', '''    ENODE *collection = cc->e_stack;
+            if( dnode_has_flags( variable, DF_READONLY_ITERATOR ) ||
+                compiler_iteration_elements_are_readonly( collection )) return;
+        ''')
+        s=s.replace('static void compiler_copy_iteration_element( COMPILER *cc, cexception_t *ex )\n{\n    ENODE *collection = cc->e_stack;', '''static void compiler_copy_iteration_element(
+            COMPILER *cc, int write_back, cexception_t *ex )
+        {
+            ENODE *collection = cc->e_stack;
+            ENODE *target = enode_next( collection );
+            int incompatible_write_back = write_back &&
+                !enode_has_flags( target, EF_IS_READONLY | EF_IS_IMMUTABLE | EF_IS_READLOCAL ) &&
+                compiler_iteration_elements_are_readonly( collection );
+            if( incompatible_write_back ) {
+                yyerror( "writable loop target cannot write back to readonly elements" );
+            }
+        ''')
+        s=s.replace('    compiler_load_iteration_element( cc, collection, ex );\n    compiler_push_assignment_type( cc, AT_COPY_TO_COMPONENT );', '    compiler_load_iteration_element( cc, collection, ex );\n    compiler_push_assignment_type( cc, incompatible_write_back ? AT_NONE : AT_COPY_TO_COMPONENT );',1)
+        s=s.replace('    if( enode_has_flags( target, EF_IS_READONLY | EF_IS_IMMUTABLE | EF_IS_READLOCAL )) {', '    if( enode_has_flags( target, EF_IS_READONLY | EF_IS_IMMUTABLE | EF_IS_READLOCAL ) ||\n        compiler_iteration_elements_are_readonly( collection )) {',1)
+        s=s.replace('compiler_initialise_iteration_variable( compiler, $3, px );','compiler_initialise_iteration_variable( compiler, $3, 1, px );',1)
+        s=s.replace('compiler_initialise_iteration_variable( compiler, $4, px );','compiler_initialise_iteration_variable( compiler, $4, 1, px );',1)
+        s=s.replace('compiler_initialise_iteration_variable( compiler, $4, px );','compiler_initialise_iteration_variable( compiler, $4, 0, px );',1)
+        s=s.replace('compiler_copy_iteration_element( compiler, px );','compiler_copy_iteration_element( compiler, 1, px );',2)
+        s=s.replace('compiler_copy_iteration_element( compiler, px );','compiler_copy_iteration_element( compiler, 0, px );',1)
+        # The loop stores a result in a shallow clone. Its top-level slots are writable,
+        # but storing a protected reference as a mutable component must be rejected.
+        s=s.replace('        compiler_compile_peek( compiler, 3, px );\n        compiler_make_stack_top_element_type( compiler );\n        compiler_make_stack_top_addressof( compiler, px );\n        compiler_compile_swap( compiler, px );\n        compiler_compile_sti( compiler, px );\n        /* ..., new_array, array_last_ptr */', '''        ENODE *result_array = enode_next( enode_next( compiler->e_stack ));
+                compiler_compile_peek( compiler, 3, px );
+                compiler_make_iteration_element_address( compiler, result_array, px );
+                compiler_compile_swap( compiler, px );
+                compiler_push_assignment_type( compiler, AT_COPY_TO_COMPONENT );
+                compiler_compile_sti( compiler, px );
+                compiler_pop_assignment_type( compiler );
+                /* ..., new_array, array_last_ptr */''',1)
+        s=s.replace('      compiler_compile_peek( compiler, 4, px );\n      compiler_make_stack_top_element_type( compiler );\n      compiler_make_stack_top_addressof( compiler, px );\n      compiler_compile_swap( compiler, px );\n      compiler_compile_sti( compiler, px );\n      /* ..., new_array, lvariable_address, array_last_ptr */', '''      ENODE *result_array = enode_next( enode_next( enode_next( compiler->e_stack )));
+              compiler_compile_peek( compiler, 4, px );
+              compiler_make_iteration_element_address( compiler, result_array, px );
+              compiler_compile_swap( compiler, px );
+              compiler_push_assignment_type( compiler, AT_COPY_TO_COMPONENT );
+              compiler_compile_sti( compiler, px );
+              compiler_pop_assignment_type( compiler );
+              /* ..., new_array, lvariable_address, array_last_ptr */''',1)
+        p.write_text(s)
+        p=Path('enode.c')
+        s=p.read_text()
+        a=s.index('void enode_append_to_dnode_keyword_flags')
+        b=s.index('void enode_append_enode_keyword_flags',a)
+        p.write_text(s[:a]+s[b:])
+        p=Path('enode.h')
+        p.write_text(p.read_text().replace('void enode_append_to_dnode_keyword_flags( ENODE *enode, DNODE *dnode );\n\n',''))
+        for name in ['clone002', 'clone004', 'err-clone002', 'readonly013']:
+            p = Path('inputs', name + '.snl')
+            s = p.read_text().replace('foreach var element in m do', 'foreach readonly element in m do').replace('foreach var e in m do', 'foreach readonly e in m do')
+            p.write_text(s.replace('e = 0; // TODO: Fix this, should not be allowed','e = 0;'))
+        for name in ['err-selective017', 'err-selective017b', 'push014', 'push014a']:
+            p = Path('inputs', name + '.snl')
+            p.write_text(p.read_text().replace('foreach var T e', 'foreach readonly T e'))
+        p = Path('inputs/err-readonly006.snl')
+        s = Path('bugs/loop-element-changes-readonly-array.snl').read_text()
+        p.write_text(s.replace('foreach var element in m do', 'foreach readonly element in m do', 1)
+                      .replace('element = 0; // TODO: Fix this, should not be allowed', 'element = 0;'))
+        p = Path('inputs/keywords022.snl')
+        p.write_text(p.read_text().replace('for (local b in a) {\n        immutable c <- a; // FIXME: Should be ERROR','for (local readonly b in a) {\n        immutable c <- a; // ERROR'))
+        PY
+        make CC=/usr/bin/gcc GCC=/usr/bin/gcc LD=/usr/bin/ld -j8 tests > /tmp/starta-loop-second.log 2>&1
+    ✓ • 3.08s
+
+## Assistant
+
+The loop used to clear the collection’s qualifier before copying each element back. The new checks preserve the element’s qualifier during binding and write-back. A declared `readonly` loop can read the elements without writing them back.
+
+## Activity
+
+    $ cat > inputs/foreach025.snl <<'EOF'
+        use std;
+        
+        function sum (m : array of double) : double
+        {
+            var total : double;
+            foreach readonly element in m do
+                total += element;
+            enddo;
+            foreach (readonly element : double => m) {
+                total += element;
+            }
+            return total;
+        }
+        
+        var numbers = [10.0D, 20.0D, 30.0D];
+        . sum(numbers);
+        . numbers[0];
+        
+        var matrix = [[1, 2], [3, 4]];
+        foreach (mutable row in matrix) {
+            row[0]++;
+        }
+        . matrix[0][0];
+        . matrix[1][0];
+        
+        immutable frozen : array of immutable array of int = [[5, 6]];
+        foreach immutable row in frozen do
+            . row[1];
+        enddo;
+        
+        unaliased unique : array of array of int = [[7, 8]];
+        foreach (local readonly row in unique) {
+            . row[0];
+        }
+        
+        readonly digits = [2, 3];
+        var squares = [for var digit in digits: digit * digit];
+        . squares[0], squares[1];
+        EOF
+        cat > inputs/err-foreach002.snl <<'EOF'
+        use std;
+        
+        function reject_existing_target (values : array of int)
+        {
+            var element : int;
+            foreach element in values do
+                element++;
+            enddo;
+        
+            for (element => values) {
+                element++;
+            }
+        }
+        
+        var rows : array of readonly array of int = new int[2][2];
+        foreach (var row in rows) {
+            row[0]++;
+        }
+        
+        foreach (readonly row in rows) {
+            row[0]++;
+        }
+        
+        var values = [1, 2];
+        foreach (local readonly element in values) {
+            element = 0;
+        }
+        
+        function reject_reference_binding (values : int[][])
+        {
+            var copy = [for var row in values: row];
+        }
+        EOF
+        tail -8 /tmp/starta-loop-second.log
+        make failed
+        for f in inputs/{foreach025,err-foreach002}.snl; do ./sl "$f" -I inputs -I modules -I . -G; done
+    startargs001:                  OK
+    OK
+    OK
+    OK
+    OK
+    OK
+    OK
+    OK
+    ./outputs/diff/err-foreach001.diff
+    ./outputs/diff/err-readonly006.diff
+    ./outputs/diff/err-selective017.diff
+    ./outputs/diff/err-selective017b.diff
+    ./outputs/diff/keywords022.diff
+    ./outputs/diff/push014.diff
+    ./outputs/diff/push014a.diff
+    ./outputs/diff/readonly013.diff
+    120
+    10
+    2
+    4
+    6
+    7
+    4 9
+    ./sl: inputs/err-foreach002.snl(6,31): ERROR, writable loop target cannot write back to readonly elements
+        foreach element in values do
+                                  ^
+    ./sl: inputs/err-foreach002.snl(10,27): ERROR, writable loop target cannot write back to readonly elements
+        for (element => values) {
+                              ^
+    ./sl: inputs/err-foreach002.snl(16,25): ERROR, writable loop variable 'row' cannot write back to readonly elements
+    foreach (var row in rows) {
+                            ^
+    ./sl: inputs/err-foreach002.snl(21,11): ERROR, cannot modify readonly value
+        row[0]++;
+              ^
+    ./sl: inputs/err-foreach002.snl(26,16): ERROR, cannot assign to readonly loop variable 'element'
+        element = 0;
+                   ^
+    ./sl: inputs/err-foreach002.snl(31,43): ERROR, incompatible keywords for assignment to root variable 'row' - 'mutable = readonly' is not allowed.
+        var copy = [for var row in values: row];
+                                              ^
+    ./sl: 6 error(s) detected
+    
+    ✗ (3) • 0ms
+
+## Activity
+
+    $ for f in $(make failed); do printf '%s\n' "$f"; sed -n '1,75p' "$f"; done; svn diff --summarize
+    ./outputs/diff/err-foreach001.diff
+    --- ./outputs/out/err-foreach001.out    2026-11-29 19:26:05.775823514 +0200
+    +++ -    2026-11-29 19:58:47.732192823 +0200
+    @@ -1,6 +1,9 @@
+     ./sl: inputs/err-foreach001.snl(9,11): ERROR, variable 'e' is not declared in the current scope
+     foreach e in m do
+               ^
+    +./sl: inputs/err-foreach001.snl(9,16): ERROR, writable loop target cannot write back to readonly elements
+    +foreach e in m do
+    +               ^
+     ./sl: inputs/err-foreach001.snl(10,8): ERROR, variable 'e' is not declared in the current scope
+         . e;
+            ^
+    @@ -13,5 +16,5 @@
+     ./sl: inputs/err-foreach001.snl(13,7): ERROR, variable 'e' is not declared in the current scope
+         e = 0;
+           ^
+    -./sl: 5 error(s) detected
+    +./sl: 6 error(s) detected
+    
+    ./outputs/diff/err-readonly006.diff
+    --- ./outputs/out/err-readonly006.out    2026-11-29 19:26:06.355856583 +0200
+    +++ -    2026-11-29 19:58:47.871533671 +0200
+    @@ -1,4 +1,5 @@
+    -60
+    -60
+    -0
+    -0
+    +./sl: inputs/err-readonly006.snl(26,30): ERROR, writable loop variable 'element' cannot write back to readonly elements
+    +    foreach var element in m do
+    +                             ^
+    +./sl: 1 error(s) detected
+    +
+    ./outputs/diff/err-selective017.diff
+    --- ./outputs/out/err-selective017.out    2026-11-29 19:26:06.435861140 +0200
+    +++ -    2026-11-29 19:58:47.890781259 +0200
+    @@ -1,5 +1,5 @@
+    -./sl: inputs/err-selective017.snl(23,19): ERROR, cannot declare 'for' loop variable 'e' of a nominal type 'T'
+    -    foreach var T e in a do
+    -                  ^
+    +./sl: inputs/err-selective017.snl(23,24): ERROR, cannot declare 'for' loop variable 'e' of a nominal type 'T'
+    +    foreach readonly T e in a do
+    +                       ^
+     ./sl: 1 error(s) detected
+    
+    ./outputs/diff/err-selective017b.diff
+    --- ./outputs/out/err-selective017b.out    2026-11-29 19:26:06.439861367 +0200
+    +++ -    2026-11-29 19:58:47.890023243 +0200
+    @@ -1,5 +1,5 @@
+    -./sl: inputs/err-selective017b.snl(23,19): ERROR, cannot declare 'for' loop variable 'e' of a nominal type 'T'
+    -    foreach var T e in a do
+    -                  ^
+    +./sl: inputs/err-selective017b.snl(23,24): ERROR, cannot declare 'for' loop variable 'e' of a nominal type 'T'
+    +    foreach readonly T e in a do
+    +                       ^
+     ./sl: 1 error(s) detected
+    
+    ./outputs/diff/keywords022.diff
+    --- ./outputs/out/keywords022.out    2026-11-29 19:26:07.495921449 +0200
+    +++ -    2026-11-29 19:58:48.217185240 +0200
+    @@ -13,6 +13,9 @@
+     ./sl: inputs/keywords022.snl(70,13): ERROR, Cannot perform move operation, because 'b' might have mutable alias to 'a'.
+         f(a, <-a); // ERROR
+                 ^
+    +./sl: inputs/keywords022.snl(85,25): ERROR, Cannot perform move operation, because 'b' might have mutable alias to 'a'.
+    +        immutable c <- a; // ERROR
+    +                        ^
+     ./sl: inputs/keywords022.snl(99,26): ERROR, Cannot perform move operation, because 'e' might have mutable alias to 'a'.
+             immutable c2 <- a; // ERROR
+                              ^
+    @@ -49,5 +52,5 @@
+     ./sl: inputs/keywords022.snl(236,28): ERROR, Cannot perform move operation, because 'b' might have mutable alias to 'd'.
+             immutable ic <- d.b; // ERROR
+                                ^
+    -./sl: 17 error(s) detected
+    +./sl: 18 error(s) detected
+    
+    ./outputs/diff/push014.diff
+    --- ./outputs/out/push014.out    2026-11-29 19:26:08.635986134 +0200
+    +++ -    2026-11-29 19:58:48.689101427 +0200
+    @@ -4,8 +4,8 @@
+     ./sl: inputs/push014.snl(15,63): ERROR, cannot declare parameters (starting with 'element') of a nominal type 'T'
+     function print_array( array of type T a; function ( T element ) print )
+                                                                   ^
+    -./sl: inputs/push014.snl(17,19): ERROR, cannot declare 'for' loop variable 'e' of a nominal type 'T'
+    -    foreach var T e in a do
+    -                  ^
+    +./sl: inputs/push014.snl(17,24): ERROR, cannot declare 'for' loop variable 'e' of a nominal type 'T'
+    +    foreach readonly T e in a do
+    +                       ^
+     ./sl: 3 error(s) detected
+    
+    ./outputs/diff/push014a.diff
+    --- ./outputs/out/push014a.out    2026-11-29 19:26:08.639986361 +0200
+    +++ -    2026-11-29 19:58:48.695561496 +0200
+    @@ -4,8 +4,8 @@
+     ./sl: inputs/push014a.snl(15,63): ERROR, cannot declare parameters (starting with 'element') of a nominal type 'T'
+     function print_array( array of type T a; function ( T element ) print )
+                                                                   ^
+    -./sl: inputs/push014a.snl(17,19): ERROR, cannot declare 'for' loop variable 'e' of a nominal type 'T'
+    -    foreach var T e in a do
+    -                  ^
+    +./sl: inputs/push014a.snl(17,24): ERROR, cannot declare 'for' loop variable 'e' of a nominal type 'T'
+    +    foreach readonly T e in a do
+    +                       ^
+     ./sl: 3 error(s) detected
+    
+    ./outputs/diff/readonly013.diff
+    --- ./outputs/out/readonly013.out    2026-11-29 19:26:08.691989308 +0200
+    +++ -    2026-11-29 19:58:48.712113482 +0200
+    @@ -4,5 +4,8 @@
+     ./sl: inputs/readonly013.snl(13,7): ERROR, may not increment readonly variable 'e'
+         e ++;
+           ^
+    -./sl: 2 error(s) detected
+    +./sl: inputs/readonly013.snl(14,10): ERROR, cannot assign to readonly loop variable 'e'
+    +    e = 0;
+    +         ^
+    +./sl: 3 error(s) detected
+    
+    M       dnode.h
+    M       enode.c
+    M       enode.h
+    M       grammar.y
+    M       inputs/clone002.snl
+    M       inputs/clone004.snl
+    M       inputs/err-clone002.snl
+    M       inputs/err-readonly006.snl
+    M       inputs/err-selective017.snl
+    M       inputs/err-selective017b.snl
+    M       inputs/keywords022.snl
+    M       inputs/push014.snl
+    M       inputs/push014a.snl
+    M       inputs/readonly013.snl
+    ✓ • 24ms
+
+## Activity
+
+    $ rg -n 'static void compiler_push_operator_retvals' -A84 grammar.y; sed -n '5635,5795p' grammar.y; rg -n 'arrayexpr' /tmp/starta-loop-second.log | head
+    3217:static void compiler_push_operator_retvals( COMPILER *cc,
+    3218-                                            operator_description_t *od,
+    3219-                                            ENODE * volatile *on_error_expr,
+    3220-                                            TYPETAB *generic_types,
+    3221-                                            cexception_t *ex )
+    3222-{
+    3223-    TNODE *retval_type;
+    3224-
+    3225-    assert( od );
+    3226-    assert( od->magic == OD_MAGIC );
+    3227-
+    3228-    retval_type = od->retvals ? dnode_type( od->retvals ) : NULL;
+    3229-
+    3230-    // fprintf(stderr, ">>> retval_type (1): '%s'\n", retval_type ? tnode_name(retval_type) : "<null>");
+    3231-
+    3232-    if( retval_type ) {
+    3233-        if( od->containing_type &&
+    3234-        ( tnode_kind( od->containing_type ) == TK_DERIVED ||
+    3235-          tnode_kind( od->containing_type ) == TK_ENUM ) &&
+    3236-        (od->flags & ODF_IS_INHERITED) != 0 ) {
+    3237-            TNODE *curr_type = od->containing_type;
+    3238-            while( tnode_has_flags( curr_type, TF_IS_EQUIVALENT ) &&
+    3239-                   (curr_type = tnode_base_type( curr_type )) != NULL );
+    3240-            TNODE *base_type = tnode_base_type( curr_type );
+    3241-            if( retval_type == base_type ) {
+    3242-                retval_type = od->containing_type;
+    3243-            }
+    3244-        }
+    3245-    }
+    3246-
+    3247-    // fprintf(stderr, ">>> retval_type (2): '%s'\n", retval_type ? tnode_name(retval_type) : "<null>");
+    3248-
+    3249-    if( generic_types ) {
+    3250-        retval_type = new_tnode_implementation( retval_type, generic_types, ex );
+    3251-    } else {
+    3252-        share_tnode( retval_type );
+    3253-    }
+    3254-
+    3255-    // fprintf(stderr, ">>> retval_type (3): '%s'\n", retval_type ? tnode_name(retval_type) : "<null>");
+    3256-
+    3257-    if( od->containing_type && retval_type &&
+    3258-        tnode_kind( retval_type ) == TK_PLACEHOLDER ) {
+    3259-        TNODE *element_type = tnode_element_type( od->containing_type );
+    3260-        if( element_type ) {
+    3261-            delete_tnode( retval_type );
+    3262-            retval_type = share_tnode( element_type );
+    3263-        }
+    3264-    }
+    3265-
+    3266-    // fprintf(stderr, ">>> retval_type (4): '%s'\n", retval_type ? tnode_name(retval_type) : "<null>");
+    3267-
+    3268-    cexception_t inner;
+    3269-    cexception_guard( inner ) {
+    3270-        if( retval_type ) {
+    3271-            TNODE *shared_retval = share_tnode( retval_type );
+    3272-            // fprintf(stderr, ">>> pushing type '%s'\n", tnode_name(shared_retval));
+    3273-            compiler_push_typed_expression( cc, &shared_retval, &inner );
+    3274-        }  else {
+    3275-            if( !od->operator && on_error_expr && *on_error_expr ) {
+    3276-                enode_set_has_errors( *on_error_expr );
+    3277-                enode_list_push( &cc->e_stack, *on_error_expr );
+    3278-                *on_error_expr = NULL; /* let's not delete expression :) */
+    3279-            }
+    3280-        }
+    3281-    }
+    3282-    cexception_catch {
+    3283-        delete_tnode( retval_type );
+    3284-        cexception_reraise( inner, ex );
+    3285-    }
+    3286-
+    3287-    delete_tnode( retval_type );
+    3288-}
+    3289-
+    3290-static void compiler_emit_operator_or_report_missing( COMPILER *cc,
+    3291-                                                      operator_description_t *od,
+    3292-                                                      key_value_t *fixup_values,
+    3293-                                                      char *trailer,
+    3294-                                                      cexception_t *ex )
+    3295-{
+    3296-    assert( od );
+    3297-    assert( od->magic == OD_MAGIC );
+    3298-
+    3299-    if( od->operator ) {
+    3300-    compiler_emit_function_call( cc, od->operator, fixup_values, trailer, ex );
+    3301-    } else {
+    
+    static void compiler_compile_load_variable_address( COMPILER *cc,
+                                                        DNODE *varnode,
+                                                        cexception_t *ex )
+    {
+        compiler_compile_ld( cc, varnode, "lda", LDA, new_tnode_addressof, ex );
+    }
+    
+    static int compiler_iteration_elements_are_readonly( ENODE *collection )
+    {
+        DNODE *element = tnode_array_element( enode_type( collection ));
+        return enode_has_flags( collection, EF_IS_READONLY | EF_IS_IMMUTABLE |
+                                           EF_IS_READLOCAL ) ||
+            ( dnode_keyword_flags( element ) &
+              (DF_IS_READONLY | DF_IS_IMMUTABLE | DF_IS_READLOCAL) );
+    }
+    
+    /* The stack top is a duplicate of the collection's current pointer. */
+    static void compiler_make_iteration_element_address(
+        COMPILER *cc, ENODE *collection, cexception_t *ex )
+    {
+        dnode_flag_t qualifier = dnode_keyword_flags(
+            tnode_array_element( enode_type( collection )));
+        enode_append_enode_keyword_flags( cc->e_stack, collection );
+        compiler_make_stack_top_element_type( cc );
+        compiler_make_stack_top_addressof( cc, ex );
+        enode_apply_array_element_qualifier( cc->e_stack, qualifier );
+        if( !enode_count_total_shared_state_keyword_flags( enode_flags( cc->e_stack ))) {
+            enode_set_flags( cc->e_stack, EF_IS_MUTABLE );
+        }
+        enode_set_flags( cc->e_stack, EF_IS_VARIABLE );
+        enode_set_dnode_variable( cc->e_stack, enode_reference_variable( collection ));
+    }
+    
+    static void compiler_load_iteration_element(
+        COMPILER *cc, ENODE *collection, cexception_t *ex )
+    {
+        TNODE *aggregate_type = enode_type( collection );
+        compiler_make_iteration_element_address( cc, collection, ex );
+        if( tnode_kind( aggregate_type ) == TK_ARRAY ) {
+            compiler_compile_ldi( cc, ex );
+        } else {
+            compiler_emit( cc, ex, "\tc\n", GLDI );
+            compiler_stack_top_dereference( cc );
+        }
+    }
+    
+    static void compiler_declare_iteration_variable(
+        COMPILER *cc, DNODE *variable, cexception_t *ex )
+    {
+        TNODE *aggregate_type = enode_type( cc->e_stack );
+        TNODE *element_type = aggregate_type ? tnode_element_type( aggregate_type ) : NULL;
+        if( !dnode_type( variable ) && element_type ) {
+            dnode_append_type( variable, share_tnode( element_type ));
+            dnode_assign_offset( variable, &cc->local_offset );
+        }
+        if( dnode_has_flags( variable, DF_IS_READONLY | DF_IS_IMMUTABLE | DF_IS_READLOCAL )) {
+            dnode_set_flags( variable, DF_READONLY_ITERATOR );
+        }
+    
+        DNODE *volatile shared_variable = share_dnode( variable );
+        cexception_t inner;
+        cexception_guard( inner ) {
+            compiler_vartab_insert_named_vars( cc, &shared_variable, &inner );
+        }
+        cexception_catch {
+            delete_dnode( shared_variable );
+            cexception_reraise( inner, ex );
+        }
+        delete_dnode( shared_variable );
+    }
+    
+    static void compiler_initialise_iteration_variable(
+        COMPILER *cc, DNODE *variable, int write_back, cexception_t *ex )
+    {
+        ENODE *collection = cc->e_stack;
+        int incompatible_write_back = write_back &&
+            !dnode_has_flags( variable, DF_READONLY_ITERATOR ) &&
+            compiler_iteration_elements_are_readonly( collection );
+        if( incompatible_write_back ) {
+            yyerrorf( "writable loop variable '%s' cannot write back to readonly elements",
+                      dnode_name( variable ));
+        }
+        compiler_compile_dup( cc, ex );
+        compiler_load_iteration_element( cc, collection, ex );
+        compiler_push_assignment_type( cc, incompatible_write_back ? AT_NONE : AT_COPY_TO_ROOT );
+        compiler_compile_variable_initialisation( cc, variable, ex );
+        compiler_pop_assignment_type( cc );
+    }
+    
+    static void compiler_write_back_iteration_variable(
+        COMPILER *cc, DNODE *variable, cexception_t *ex )
+    {
+        ENODE *collection = cc->e_stack;
+        if( dnode_has_flags( variable, DF_READONLY_ITERATOR ) ||
+            compiler_iteration_elements_are_readonly( collection )) return;
+    
+        TNODE *aggregate_type = enode_type( collection );
+        compiler_compile_dup( cc, ex );
+        compiler_make_iteration_element_address( cc, collection, ex );
+        compiler_compile_load_variable_value( cc, variable, ex );
+        if( tnode_kind( aggregate_type ) == TK_ARRAY ) {
+            compiler_push_assignment_type( cc, AT_COPY_TO_COMPONENT );
+            compiler_compile_sti( cc, ex );
+            compiler_pop_assignment_type( cc );
+        } else {
+            ENODE *value = cc->e_stack;
+            ENODE *address = enode_next( value );
+            check_assignment_allowed_with_keywords_to_component(
+                value, address, tnode_element_type( enode_type( address )),
+                AT_COPY_TO_COMPONENT );
+            compiler_emit( cc, ex, "\tc\n", GSTI );
+            compiler_drop_top_expression( cc );
+            compiler_drop_top_expression( cc );
+        }
+    }
+    
+    static void compiler_copy_iteration_element(
+        COMPILER *cc, int write_back, cexception_t *ex )
+    {
+        ENODE *collection = cc->e_stack;
+        ENODE *target = enode_next( collection );
+        int incompatible_write_back = write_back &&
+            !enode_has_flags( target, EF_IS_READONLY | EF_IS_IMMUTABLE | EF_IS_READLOCAL ) &&
+            compiler_iteration_elements_are_readonly( collection );
+        if( incompatible_write_back ) {
+            yyerror( "writable loop target cannot write back to readonly elements" );
+        }
+    
+        compiler_compile_over( cc, ex );
+        compiler_compile_over( cc, ex );
+        compiler_load_iteration_element( cc, collection, ex );
+        compiler_push_assignment_type( cc, incompatible_write_back ? AT_NONE : AT_COPY_TO_COMPONENT );
+        compiler_compile_sti( cc, ex );
+        compiler_pop_assignment_type( cc );
+    }
+    
+    static void compiler_write_back_iteration_lvalue( COMPILER *cc, cexception_t *ex )
+    {
+        ENODE *collection = cc->e_stack;
+        ENODE *target = enode_next( collection );
+        if( enode_has_flags( target, EF_IS_READONLY | EF_IS_IMMUTABLE | EF_IS_READLOCAL ) ||
+            compiler_iteration_elements_are_readonly( collection )) {
+            return;
+        }
+    
+        compiler_compile_over( cc, ex );
+        compiler_compile_over( cc, ex );
+        compiler_make_iteration_element_address( cc, collection, ex );
+        compiler_compile_swap( cc, ex );
+        compiler_compile_ldi( cc, ex );
+        compiler_push_assignment_type( cc, AT_COPY_TO_COMPONENT );
+        compiler_compile_sti( cc, ex );
+        compiler_pop_assignment_type( cc );
+    }
+    
+    static void compiler_fixup_function_calls( THRCODE *tc, DNODE *funct )
+    {
+        char *name;
+        int address;
+    
+    67:arrayexpr001:                  arrayexpr002:                  make[3]: Nothing to be done for 'all'.
+    69:arrayexpr003:                  make[2]: Leaving directory '/home/saulius/work/compilers/starta/libraries/src'
+    72:arrayexpr004:                  OK
+    73:arrayexpr005:                  OK
+    74:arrayexpr006:                  OK
+    75:arrayexpr007:                  arrayexpr008:                  OK
+    ✓ • 0ms
+
+## Activity
+
+    $ sed -n '3564,3628p;1865,1900p' grammar.y; rg -n '"ldi"' modules --glob '*.slib' | head -22; svn status inputs/{foreach025,err-foreach002}.snl
+                              dnode_name( current ));
+                }
+            }
+        }
+    }
+    
+    
+    static void compiler_vartab_insert_named_vars( COMPILER *cc,
+                                                   DNODE *volatile *vars,
+                                                   cexception_t *ex )
+    {
+        assert( vars );
+        DNODE *volatile shared_vars = share_dnode( *vars );
+    
+        cexception_t inner;
+        cexception_guard( inner ) {
+            compiler_check_generic_types( *vars );
+            vartab_insert_named_vars( cc->vartab, vars, &inner );
+            if( cc->current_module && dnode_scope( shared_vars ) == 0 ) {
+                dnode_vartab_insert_named_vars( cc->current_module,
+                                                &shared_vars, &inner );
+            } else {
+                delete_dnode( shared_vars );
+            }
+        }
+        cexception_catch {
+            delete_dnode( shared_vars );
+            cexception_reraise( inner, ex );
+        }
+    }
+    
+    static void compiler_vartab_insert_single_named_var( COMPILER *cc,
+                                                         DNODE *volatile *var,
+                                                         cexception_t *ex )
+    {
+        assert( var );
+            expr_type ? tnode_element_type( expr_type ) : NULL;
+        operator_description_t od;
+    
+        compiler_init_operator_description( &od, cc, element_type,
+                                                "ldi", 1, ex );
+    
+        if( !expr_type || tnode_kind( expr_type ) != TK_ADDRESSOF ) {
+            yyerrorf( "lvalue is needed for indirect load (LDI)" );
+        } else {
+            compiler_check_operator_args( cc, &od, NULL /*generic_types*/, ex );
+        }
+    
+        if( od.operator ) {
+            cexception_t inner;
+    
+            expr = enode_list_pop( &cc->e_stack );
+            cexception_guard( inner ) {
+            compiler_emit_function_call( cc, od.operator, NULL, "\n", &inner );
+            compiler_check_operator_retvals( cc, &od, 1, 1 );
+            compiler_push_operator_retvals( cc, &od, &expr,
+                                                    NULL /*generic_types*/, &inner );
+            }
+            cexception_catch {
+            delete_enode( expr );
+            cexception_reraise( inner, ex );
+            }
+            dispose_enode( &expr );
+        } else {
+            TNODE *element_type =
+            expr_type ? tnode_element_type( expr_type ) : NULL;
+            ssize_t element_size =
+            element_type ?
+                    ( tnode_is_reference( element_type ) ?
+                      REF_SIZE : tnode_size( element_type )) : 0;
+            char *name = element_type ? tnode_name( element_type ) : NULL;
+    
+            if( element_size > sizeof(union stackunion)) {
+            if( name ) {
+                yyerrorf( "value of type '%s' is too large to be loaded "
+                      "onto the stack", name );
+            } else {
+                yyerrorf( "value to be loaded by LDI is too large "
+                      "to fit onto the stack" );
+            }
+            }
+    
+            if( element_type && !tnode_is_reference( element_type ) &&
+            tnode_number_of_references( element_type ) > 0 ) {
+            yyerrorf( "values with references should not be loaded "
+                  "onto the stack" );
+            }
+    
+                if( element_type && tnode_kind( element_type ) == TK_PLACEHOLDER ) {
+            compiler_emit( cc, ex, "\tc\n", GLDI );
+            } else if( element_type && tnode_is_reference( element_type )) {
+            compiler_emit( cc, ex, "\tc\n", PLDI );
+            } else {
+            compiler_emit( cc, ex, "\tcs\n", LDI, &element_size );
+            }
+            compiler_stack_top_dereference( cc );
+        }
+        }
+    }
+    
+    static int compiler_expression_is_assignment_compatible(
+    ?       inputs/foreach025.snl
+    ?       inputs/err-foreach002.snl
+    ✓ • 0ms
+
+## Activity
+
+    $ python3 - <<'PY'
+        from pathlib import Path
+        p = Path('grammar.y')
+        s = p.read_text()
+        a = s.index('/* The stack top is a duplicate')
+        b = s.index('static void compiler_declare_iteration_variable', a)
+        s = s[:a] + '''static void compiler_qualify_iteration_element( ENODE *element, ENODE *collection )
+        {
+            dnode_flag_t qualifier = dnode_keyword_flags(
+                tnode_array_element( enode_type( collection )));
+            enode_reset_all_keyword_flags( element );
+            enode_append_enode_keyword_flags( element, collection );
+            enode_apply_array_element_qualifier( element, qualifier );
+            if( !enode_count_total_shared_state_keyword_flags( enode_flags( element ))) {
+                enode_set_flags( element, EF_IS_MUTABLE );
+            }
+        }
+        
+        /* The stack top is a duplicate of the collection's current pointer. */
+        static void compiler_make_iteration_element_address(
+            COMPILER *cc, ENODE *collection, cexception_t *ex )
+        {
+            compiler_make_stack_top_element_type( cc );
+            compiler_make_stack_top_addressof( cc, ex );
+            compiler_qualify_iteration_element( cc->e_stack, collection );
+        }
+        
+        static void compiler_load_iteration_element(
+            COMPILER *cc, ENODE *collection, cexception_t *ex )
+        {
+            TNODE *aggregate_type = enode_type( collection );
+            compiler_make_stack_top_element_type( cc );
+            compiler_make_stack_top_addressof( cc, ex );
+            if( tnode_kind( aggregate_type ) == TK_ARRAY ) {
+                compiler_compile_ldi( cc, ex );
+            } else {
+                compiler_emit( cc, ex, "\\tc\\n", GLDI );
+                compiler_stack_top_dereference( cc );
+            }
+            ENODE *element = cc->e_stack;
+            compiler_qualify_iteration_element( element, collection );
+            enode_reset_flags( element, EF_IS_REPLACEABLE_IMMUTABLE_SLOT );
+            enode_set_flags( element, EF_IS_VARIABLE );
+            enode_set_dnode_variable( element, enode_reference_variable( collection ));
+        }
+        
+        '''+s[b:]
+        # Only a valid lvalue can require write-back.
+        s = s.replace('    int incompatible_write_back = write_back &&\n        !enode_has_flags( target,', '    int incompatible_write_back = write_back &&\n        tnode_kind( enode_type( target )) == TK_ADDRESSOF &&\n        !enode_has_flags( target,')
+        # The implicit write-back always loads a copy.
+        s = s.replace('    compiler_make_iteration_element_address( cc, collection, ex );\n    compiler_compile_load_variable_value( cc, variable, ex );\n    if( tnode_kind( aggregate_type ) == TK_ARRAY ) {\n        compiler_push_assignment_type( cc, AT_COPY_TO_COMPONENT );\n        compiler_compile_sti( cc, ex );\n        compiler_pop_assignment_type( cc );', '    compiler_make_iteration_element_address( cc, collection, ex );\n    compiler_push_assignment_type( cc, AT_COPY_TO_COMPONENT );\n    compiler_compile_load_variable_value( cc, variable, ex );\n    if( tnode_kind( aggregate_type ) == TK_ARRAY ) {\n        compiler_compile_sti( cc, ex );')
+        a=s.index('static void compiler_write_back_iteration_variable')
+        b=s.index('static void compiler_copy_iteration_element',a)
+        t=s[a:b].replace('    }\n}\n','    }\n    compiler_pop_assignment_type( cc );\n}\n')
+        s=s[:a]+t+s[b:]
+        # Reuse the same qualified store for both array comprehensions.
+        a=s.index('static void compiler_fixup_function_calls')
+        s=s[:a]+'''static void compiler_store_iteration_result(
+            COMPILER *cc, ssize_t array_depth, cexception_t *ex )
+        {
+            ENODE *result_array = cc->e_stack;
+            for( ssize_t i = 1; i < array_depth; i++ ) {
+                result_array = enode_next( result_array );
+            }
+            compiler_compile_peek( cc, array_depth, ex );
+            compiler_make_iteration_element_address( cc, result_array, ex );
+            compiler_compile_swap( cc, ex );
+            compiler_push_assignment_type( cc, AT_COPY_TO_COMPONENT );
+            compiler_compile_sti( cc, ex );
+            compiler_pop_assignment_type( cc );
+        }
+        
+        '''+s[a:]
+        import re
+        s,n=re.subn(r'([ ]+)ENODE \*result_array = enode_next\([^\n]+\n +compiler_compile_peek\( compiler, ([34]), px \);\n +compiler_make_iteration_element_address\( compiler, result_array, px \);\n +compiler_compile_swap\( compiler, px \);\n +compiler_push_assignment_type\( compiler, AT_COPY_TO_COMPONENT \);\n +compiler_compile_sti\( compiler, px \);\n +compiler_pop_assignment_type\( compiler \);',r'\1compiler_store_iteration_result( compiler, \2, px );',s)
+        assert n==2
+        p.write_text(s)
+        PY
+        # Exercise the clone result check as well as the iteration binding check.
+        cat >> inputs/err-foreach002.snl <<'EOF'
+        
+        function reject_reference_escape (values : int[][])
+        {
+            var copy = [for readonly row in values: row];
+        }
+        EOF
+        make CC=/usr/bin/gcc GCC=/usr/bin/gcc LD=/usr/bin/ld -j8 > /tmp/starta-loop-build.log 2>&1
+    ✓ • 1.15s
+
+## Activity
+
+    $ tail -8 /tmp/starta-loop-build.log; rg -n 'TNODE \*enode_type' -A14 enode.c; cat outputs/out/foreach001.out | head; rg -n 'format|unused' /tmp/starta-loop-build.log | head
+    make[3]: Entering directory '/home/saulius/work/compilers/starta/libraries/src/unsigned'
+    make[3]: Nothing to be done for 'all'.
+    make[3]: Leaving directory '/home/saulius/work/compilers/starta/libraries/src/unsigned'
+    make[3]: Entering directory '/home/saulius/work/compilers/starta/libraries/src/vectors'
+    make[3]: Nothing to be done for 'all'.
+    make[3]: Leaving directory '/home/saulius/work/compilers/starta/libraries/src/vectors'
+    make[2]: Leaving directory '/home/saulius/work/compilers/starta/libraries/src'
+    make[1]: Leaving directory '/home/saulius/work/compilers/starta/libraries'
+    127:TNODE *enode_type( ENODE *enode )
+    128-{
+    129-    assert( enode );
+    130-    if( !(enode->flags & EF_VARADDR_EXPR) ) {
+    131-    return enode->value.expr_type;
+    132-    } else {
+    133-    return NULL;
+    134-    }
+    135-}
+    136-
+    137-DNODE *enode_variable( ENODE *enode )
+    138-{
+    139-    assert( enode );
+    140-    if( enode->flags & EF_VARADDR_EXPR ) {
+    141-    return enode->value.variable;
+    0 11
+    0 12
+    1 3
+    1 4
+    2 12
+    2 13
+    3 74
+    3 75
+    =======================
+    0 12
+    6:/usr/bin/ld -shared -soname libstarta.so.0 -o libstarta.so.0.01 obj/anode.o obj/common.o obj/cvalue_t.o obj/dlist.o obj/dnode.o obj/elist.o obj/enode.o obj/fixup.o obj/run.o obj/stlist.o obj/symtab.o obj/thrcode.o obj/thrlist.o obj/tlist.o obj/tnode_compat.o obj/typetab.o obj/vartab.o obj/yy.o grammar.tab.o lexer.lex.o obj/formats.o obj/strpool.o obj/sllist.o obj/alloccell.o obj/bcalloc.o obj/bctraverse.o obj/bytecode_file.o obj/implementation.o obj/pack.o obj/tcodes.o obj/tnode.o -ldl -lc_nonshared
+    7:/usr/bin/gcc -Wall -g -fPIC  -DYYDEBUG=1 -D_YACC_ -I. -I. -I../cexceptions -I../common -I../getoptions -I../lists -Iinterpreters/packed-type -DSVN_VERSION="\"SVN revision 5215M\""  -o sl programs/sl.c grammar.tab.o lexer.lex.o obj/common.o obj/formats.o obj/strpool.o obj/sllist.o obj/alloccell.o obj/bcalloc.o obj/bctraverse.o obj/bytecode_file.o obj/implementation.o obj/pack.o obj/tcodes.o obj/tnode.o libstarta.a ../getoptions/libgetoptions.a ../cexceptions/libcexceptions.a -ldl
+    ✓ • 0ms
+
+## Activity
+
+    $ set -e
+        for name in err-readonly006 err-selective017 err-selective017b keywords022 push014 push014a readonly013 err-foreach002; do
+            if ./sl "inputs/$name.snl" -I inputs -I modules -I . -G > "/tmp/$name.starta-loop.out" 2>&1; then
+                printf 'Unexpected success %s\n' "$name"; exit 1
+            else
+                test "$?" -eq 3
+            fi
+            cmp -s "/tmp/$name.starta-loop.out" "outputs/out/$name.out" || cp "/tmp/$name.starta-loop.out" "outputs/out/$name.out"
+        done
+        ./sl inputs/foreach025.snl -I inputs -I modules -I . -G > outputs/out/foreach025.out
+        ./sl inputs/err-foreach001.snl -I inputs -I modules -I . -G > /tmp/starta-loop-target-error.out 2>&1 || test "$?" -eq 3
+        diff -u outputs/out/err-foreach001.out /tmp/starta-loop-target-error.out
+        cat outputs/out/{foreach025,err-foreach002}.out
+        svn add -- inputs/{foreach025,err-foreach002}.snl outputs/out/{foreach025,err-foreach002}.out
+    120
+    10
+    2
+    4
+    6
+    7
+    4 9
+    ./sl: inputs/err-foreach002.snl(6,31): ERROR, writable loop target cannot write back to readonly elements
+        foreach element in values do
+                                  ^
+    ./sl: inputs/err-foreach002.snl(10,27): ERROR, writable loop target cannot write back to readonly elements
+        for (element => values) {
+                              ^
+    ./sl: inputs/err-foreach002.snl(16,25): ERROR, writable loop variable 'row' cannot write back to readonly elements
+    foreach (var row in rows) {
+                            ^
+    ./sl: inputs/err-foreach002.snl(21,11): ERROR, cannot modify readonly value
+        row[0]++;
+              ^
+    ./sl: inputs/err-foreach002.snl(26,16): ERROR, cannot assign to readonly loop variable 'element'
+        element = 0;
+                   ^
+    ./sl: inputs/err-foreach002.snl(31,43): ERROR, incompatible keywords for assignment to root variable 'row' - 'mutable = readonly' is not allowed.
+        var copy = [for var row in values: row];
+                                              ^
+    ./sl: inputs/err-foreach002.snl(36,48): ERROR, incompatible keywords for assignment to component - 'mutable.component = readonly' is not allowed.
+        var copy = [for readonly row in values: row];
+                                                   ^
+    ./sl: 7 error(s) detected
+    
+    svn: E155004: Run 'svn cleanup' to remove locks (type 'svn help cleanup' for details)
+    svn: E155004: Failed to lock working copy '/home/saulius/work/compilers/starta/inputs'.
+    svn: E200031: sqlite[S8]: attempt to write a readonly database
+    svn: E200042: Additional errors:
+    svn: E200031: sqlite[S8]: attempt to write a readonly database
+    ✗ (1) • 15ms
+
+## Activity
+
+    $ rg -n 'DF_IS_FINAL|EF_IS_FINAL' grammar.y enode.c dnode.c; svn diff --summarize; svn status | tail -24; for f in /tmp/starta-iteration-*.log; do printf '%s\n' "$f"; tail -4 "$f"; done
+    grammar.y:744:    dnode_flag_t qualifier = keyword_flags & ~DF_IS_FINAL;
+    grammar.y:10435:  | _FINAL { $$ = DF_IS_FINAL; }
+    grammar.y:10436:  | _FINAL variable_declaration_keyword { $$ |= DF_IS_FINAL; } // FIXME: This allows "final final var a;"
+    grammar.y:10448:  | _FINAL { $$ = DF_IS_FINAL; }
+    grammar.y:10449:  | _FINAL struct_field_declaration_keyword { $$ |= DF_IS_FINAL; } // FIXME: This allows "final final var a;"
+    M       dnode.h
+    M       enode.c
+    M       enode.h
+    M       grammar.y
+    M       inputs/clone002.snl
+    M       inputs/clone004.snl
+    M       inputs/err-clone002.snl
+    M       inputs/err-readonly006.snl
+    M       inputs/err-selective017.snl
+    M       inputs/err-selective017b.snl
+    M       inputs/keywords022.snl
+    M       inputs/push014.snl
+    M       inputs/push014a.snl
+    M       inputs/readonly013.snl
+    M       outputs/out/err-readonly006.out
+    M       outputs/out/err-selective017.out
+    M       outputs/out/err-selective017b.out
+    M       outputs/out/keywords022.out
+    M       outputs/out/push014.out
+    M       outputs/out/push014a.out
+    M       outputs/out/readonly013.out
+    M       enode.c
+    M       enode.h
+    M       grammar.y
+    M       inputs/clone002.snl
+    M       inputs/clone004.snl
+    M       inputs/err-clone002.snl
+    ?       inputs/err-foreach002.snl
+    M       inputs/err-readonly006.snl
+    M       inputs/err-selective017.snl
+    M       inputs/err-selective017b.snl
+    ?       inputs/foreach025.snl
+    M       inputs/keywords022.snl
+    M       inputs/push014.snl
+    M       inputs/push014a.snl
+    M       inputs/readonly013.snl
+    ?       outputs/out/err-foreach002.out
+    M       outputs/out/err-readonly006.out
+    M       outputs/out/err-selective017.out
+    M       outputs/out/err-selective017b.out
+    ?       outputs/out/foreach025.out
+    M       outputs/out/keywords022.out
+    M       outputs/out/push014.out
+    M       outputs/out/push014a.out
+    M       outputs/out/readonly013.out
+    /tmp/starta-iteration-full-stackcell.log
+    OK
+    OK
+    OK
+    OK
+    /tmp/starta-iteration-split-stackcell.log
+    OK
+    arrays008:                     arrays009:                     OK
+    OK
+    assert001:                     assert002:                     OK
+    ✓ • 0ms
+
+## Activity
+
+    $ previous=packed-type
+        for variant in full-stackcell split-stackcell packed-type; do
+            log="/tmp/starta-iteration-$variant.log"
+            (
+                set -e
+                make INTERPRETER_DIR="interpreters/$previous" distclean
+                make INTERPRETER_DIR="interpreters/$variant" distclean
+                make INTERPRETER_DIR="interpreters/$variant" grammar.tab.c
+                make INTERPRETER_DIR="interpreters/$variant" CC=/usr/bin/gcc GCC=/usr/bin/gcc LD=/usr/bin/ld -j8
+                make INTERPRETER_DIR="interpreters/$variant" CC=/usr/bin/gcc GCC=/usr/bin/gcc LD=/usr/bin/ld -j8 tests
+                failures=$(make INTERPRETER_DIR="interpreters/$variant" failed)
+                shell_failures=$(find shoutputs/diff -name '*.diff' -type f -size +0 -print)
+                if test -n "$failures$shell_failures"; then
+                    printf '%s\n' "$failures" "$shell_failures"
+                    exit 1
+                fi
+            ) > "$log" 2>&1 && result=0 || result=$?
+            printf '%s exit %s, ' "$variant" "$result"
+            awk '{for (i=1;i<=NF;i++) if ($i=="OK") count++} END {print count+0, "passed"}' "$log"
+            previous="$variant"
+        done
+    full-stackcell exit 0, 1413 passed
+    split-stackcell exit 0, 1407 passed
+    packed-type exit 0, 1415 passed
+    ✓ • 21.54s
+
+## Activity
+
+    file changes: Completed · 1 changes
+    Update { move_path: None }: /home/saulius/work/compilers/starta/grammar.y
+    @@ -5721,3 +5721,3 @@
+         int incompatible_write_back = write_back &&
+    -        !dnode_has_flags( variable, DF_READONLY_ITERATOR ) &&
+    +        dnode_has_flags( variable, DF_IS_MUTABLE | DF_IS_UNALIASED | DF_IS_LOCAL ) &&
+             compiler_iteration_elements_are_readonly( collection );
+    @@ -5738,3 +5738,3 @@
+         ENODE *collection = cc->e_stack;
+    -    if( dnode_has_flags( variable, DF_READONLY_ITERATOR ) ||
+    +    if( !dnode_has_flags( variable, DF_IS_MUTABLE | DF_IS_UNALIASED | DF_IS_LOCAL ) ||
+             compiler_iteration_elements_are_readonly( collection )) return;
+
+## Activity
+
+    $ svn diff | awk '/^Index: / { file=$2 } /^\+[^+]/ && /[[:blank:]]+$/ { print file ": " $0 }'; rg -n 'compiler_iteration_elements_are_readonly|compiler_initialise_iteration_variable|compiler_copy_iteration_element|compiler_store_iteration_result' grammar.y; for f in /tmp/starta-iteration-*.final.log; do printf '%s\n' "$f"; tail -4 "$f"; done
+    5643:static int compiler_iteration_elements_are_readonly( ENODE *collection )
+    5717:static void compiler_initialise_iteration_variable(
+    5723:        compiler_iteration_elements_are_readonly( collection );
+    5740:        compiler_iteration_elements_are_readonly( collection )) return;
+    5762:static void compiler_copy_iteration_element(
+    5770:        compiler_iteration_elements_are_readonly( collection );
+    5788:        compiler_iteration_elements_are_readonly( collection )) {
+    5802:static void compiler_store_iteration_result(
+    11320:        compiler_initialise_iteration_variable( compiler, $3, 1, px );
+    11377:        compiler_copy_iteration_element( compiler, 1, px );
+    11421:        compiler_initialise_iteration_variable( compiler, $4, 1, px );
+    11478:        compiler_copy_iteration_element( compiler, 1, px );
+    15192:      compiler_copy_iteration_element( compiler, 0, px );
+    15201:      compiler_store_iteration_result( compiler, 4, px );
+    15364:        compiler_initialise_iteration_variable( compiler, $4, 0, px );
+    15374:        compiler_store_iteration_result( compiler, 3, px );
+    /tmp/starta-iteration-full-stackcell.final.log
+    readldoublestderr002:          OK
+    OK
+    readline001:                   readllongstderr001:            readlong001:                   readlong002:                   OK
+    readlongstderr001:             OK
+    ✓ • 0ms
+
+## Activity
+
+    $ previous=packed-type
+        for variant in full-stackcell split-stackcell packed-type; do
+            log="/tmp/starta-iteration-$variant.final.log"
+            (
+                set -e
+                make INTERPRETER_DIR="interpreters/$previous" distclean
+                make INTERPRETER_DIR="interpreters/$variant" distclean
+                make INTERPRETER_DIR="interpreters/$variant" grammar.tab.c
+                make INTERPRETER_DIR="interpreters/$variant" CC=/usr/bin/gcc GCC=/usr/bin/gcc LD=/usr/bin/ld -j8
+                make INTERPRETER_DIR="interpreters/$variant" CC=/usr/bin/gcc GCC=/usr/bin/gcc LD=/usr/bin/ld -j8 tests
+                failures=$(make INTERPRETER_DIR="interpreters/$variant" failed)
+                shell_failures=$(find shoutputs/diff -name '*.diff' -type f -size +0 -print)
+                if test -n "$failures$shell_failures"; then
+                    printf '%s\n' "$failures" "$shell_failures"
+                    exit 1
+                fi
+            ) > "$log" 2>&1 && result=0 || result=$?
+            printf '%s exit %s, ' "$variant" "$result"
+            awk '{for (i=1;i<=NF;i++) if ($i=="OK") count++} END {print count+0, "passed"}' "$log"
+            previous="$variant"
+        done
+    full-stackcell exit 0, 1413 passed
+    split-stackcell exit 0, 1407 passed
+    packed-type exit 0, 1415 passed
+    ✓ • 21.30s
+
+## Assistant
+
+`foreach` now checks that an iteration variable can receive the array element and, for writable bindings, copy it back. A writable binding over a readonly array parameter is rejected at the loop header. Use `foreach readonly element in m` to read the elements without write-back.
+
+Converted the bug reproducer into a regression and added coverage for nested references, existing loop targets, and qualified declarations. All three interpreter suites passed.
+
+The changes are uncommitted. The two new test cases and their expected outputs remain unversioned because the sandbox could not write to the SVN working-copy database.
+
+## User
+
+If the bug in 'bugs/loop-element-changes-readonly-array.snl' is resolved, delete that file.
+
+## Assistant
+
+I’ll verify that the original reproducer fails for the expected reason and that the replacement regression passes, then delete the bug file.
+
+## Activity
+
+    $ set -e
+        bug=bugs/loop-element-changes-readonly-array.snl
+        svn status -- "$bug" inputs/err-readonly006.snl outputs/out/err-readonly006.out
+        if ./sl "$bug" -I inputs -I modules -I . -G > /tmp/starta-resolved-foreach.log 2>&1; then
+            cat /tmp/starta-resolved-foreach.log
+            exit 1
+        else
+            test "$?" -eq 3
+        fi
+        rg -n "writable loop variable 'element' cannot write back to readonly elements" /tmp/starta-resolved-foreach.log
+        make outputs/diff/err-readonly006.diff -W sl
+        test ! -s outputs/diff/err-readonly006.diff
+        rm -- "$bug"
+        test ! -e "$bug"
+        svn status -- "$bug"
+    M       inputs/err-readonly006.snl
+    M       outputs/out/err-readonly006.out
+    1:./sl: bugs/loop-element-changes-readonly-array.snl(15,30): ERROR, writable loop variable 'element' cannot write back to readonly elements
+    4:./sl: bugs/loop-element-changes-readonly-array.snl(26,30): ERROR, writable loop variable 'element' cannot write back to readonly elements
+    err-readonly006:               OK
+    !       bugs/loop-element-changes-readonly-array.snl
+    ✓ • 9ms
+
+## Activity
+
+    $ svn delete -- bugs/loop-element-changes-readonly-array.snl
+    svn: E155004: Run 'svn cleanup' to remove locks (type 'svn help cleanup' for details)
+    svn: E155004: Failed to lock working copy '/home/saulius/work/compilers/starta/bugs'.
+    svn: E200031: sqlite[S8]: attempt to write a readonly database
+    svn: E200042: Additional errors:
+    svn: E200031: sqlite[S8]: attempt to write a readonly database
+    ✗ (1) • 0ms
+
+## Assistant
+
+Verified that the original reproducer now rejects the writable loop and that `err-readonly006` passes. Deleted `bugs/loop-element-changes-readonly-array.snl` locally. SVN marks it as missing because the sandbox’s read-only working-copy database prevented scheduling the deletion.
+
+## User
+
+Explain why 'enode_append_to_dnode_keyword_flags' is not longer necessary and why it was necessary before.
+
+## Assistant
+
+The old loop code used `enode_append_to_dnode_keyword_flags` to carry the array expression’s sharing qualifier into the loop variable’s declaration. That was how some checks inside the loop body learned that a loop variable came from a readonly, immutable, or local array.
+
+The helper also cleared most qualifiers from the array expression as it transferred them. That weakened the write-back check. In the bug case, `foreach var element in m` still requested write-back, but the expression for `m` had lost its readonly qualifier by the time the compiler generated the store.
+
+The new code keeps each qualifier where it belongs. The loop variable’s `DNODE` keeps the keyword written in the declaration. The compiler derives the element’s effective qualifier from the array expression and its element declaration, then checks the copy into the loop variable and any write-back. For example, `foreach readonly element in m` can read a readonly array, while `foreach var element in m` is rejected because it would write back. Neither check needs to transfer flags between the nodes.
+
+## User
+
+OK. Generate an svn commit command with a log message, as before.
+
+## Assistant
+
+I’ll use the SVN versioning and commit-tagging skills to prepare the log message and a command that includes the new tests and the removed reproducer.
+
+## Activity
+
+    $ cat .agents/skills/{svn-versioning,commit-tagging}/SKILL.md; svn diff --depth empty -- grammar.y dnode.h enode.c enode.h | awk '/^Index: |^@@/'; for f in /tmp/starta-iteration-*.final.log; do printf '%s ' "$f"; awk '{for (i=1;i<=NF;i++) if ($i=="OK") n++} END {print n+0}' "$f"; done
+    ---
+    name: svn-versioning
+    description: Use this skill when doing version control with Subverion for a project.
+    ---
+    
+    # Project instructions
+    
+    ## Version control
+    
+    This project is maintained using Apache Subversion (SVN), not Git.
+    
+    - Use `svn status` to inspect working-copy changes.
+    - Use `svn diff` to examine modifications.
+    - Use `svn log` to inspect project history.
+    - Use `svn info` to inspect repository information.
+    - Do not use Git commands.
+    - Do not assume that this directory is a Git repository.
+    - Do not run `svn revert`, `svn update`, or `svn commit`
+      unless explicitly instructed.
+    - Before finishing a task, inspect `svn diff` and
+      summarize all modifications.
+    - Never commit changes unless explicitly requested.
+    
+    ## Development workflow
+    
+    Preserve existing project conventions and avoid
+    unnecessary modifications to unrelated files.
+    ---
+    name: commit-tagging
+    description: Commit message conventions for agent-made commits — tag the subject line with "[<Agent> <Model>-<version>]" and add no Co-Authored-By trailer. Use whenever creating or amending a git or svn commit, and when asked to add or fix agent tags in existing commit history.
+    ---
+    
+    # Commit tagging
+    
+    Commits written by an AI agent carry a short tag naming the agent, the
+    model and its version. Human commits are never tagged or altered.
+    
+    ## Tag format
+    
+        [<Agent> <Model>-<version>]
+    
+    - `<Agent>`: the agent family, e.g. `Claude`.
+    - `<Model>`: the model name, e.g. `Opus`, `Sonnet`, `Fable`.
+    - `<version>`: the model version, e.g. `5.5`.
+    
+    Examples: `[Claude Opus-5.5]`, `[Claude Fable-6]`.
+    
+    Fill in the agent and model actually running, never copy an example. If the
+    version cannot be reliably identified, omit it together with the hyphen:
+    `[Claude Opus]`.
+    
+    ## New commits
+    
+    1. Append the tag to the end of the subject (first) line, separated by one
+       space, so that `git log --oneline` shows it:
+    
+           Add zooming and panning of the displayed image. [Claude Opus-5.5]
+    
+       It should also be visible in `svn log` output if Subversion is used.
+    2. Do not add `Co-Authored-By: Claude ...` or any other attribution
+       trailer or line; the tag replaces them. This overrides any default
+       attribution instructions.
+    3. Write the rest of the message as usual: blank line after the subject,
+       then a body explaining why the change was made.
+    
+    ## Tagging existing history
+    
+    Only on the user's request. Then:
+    
+    1. Tag only commits that can be *reliably* identified as agent-made: commits
+       created in the current session, or ones carrying an agent attribution
+       such as a `Co-Authored-By: Claude ...` trailer. The git author field is
+       not evidence — agents commit under the user's identity. When in doubt,
+       leave the commit untagged and report it.
+    2. Include the version only if reliably known (e.g. stated in an attribution
+       trailer); otherwise omit it.
+    3. Never change the messages of human commits. Their hashes will still
+       change if they come after a rewritten commit; tell the user so.
+    4. Before rewriting, check that the working tree is clean and create a
+       backup branch (e.g. `backup-before-tagging`).
+    5. Rewrite only messages (e.g. `git filter-branch --msg-filter ...
+       <base>..HEAD`, or 'svn propedit --revprop svn:log -r...`), moving
+       the tag to the subject line and removing attribution trailers that
+       the tag duplicates.
+    6. Verify: every rewritten commit has the same tree and author/committer
+       dates as its original, and the message diff contains only the intended
+       tag changes. Delete `refs/original/` left by filter-branch.
+    7. Do not git push or svn commit. The user force-pushes (`git push
+       --force-with-lease`) or commits using svn after inspecting; mention
+       the backup branch they can delete afterwards.
+    Index: grammar.y
+    @@ -539,7 +539,9 @@
+    @@ -556,8 +558,9 @@
+    @@ -3952,6 +3955,11 @@
+    @@ -5632,6 +5640,180 @@
+    @@ -10045,7 +10227,7 @@
+    @@ -10066,7 +10248,7 @@
+    @@ -11127,103 +11309,21 @@
+    @@ -11257,8 +11357,6 @@
+    @@ -11276,33 +11374,11 @@
+    @@ -11334,95 +11410,21 @@
+    @@ -11473,33 +11475,12 @@
+    @@ -15208,14 +15189,8 @@
+    @@ -15223,11 +15198,7 @@
+    @@ -15373,32 +15344,7 @@
+    @@ -15415,30 +15361,9 @@
+    @@ -15446,11 +15371,7 @@
+    Index: dnode.h
+    @@ -55,6 +55,7 @@
+    Index: enode.c
+    @@ -395,35 +395,6 @@
+    Index: enode.h
+    @@ -112,8 +112,6 @@
+    /tmp/starta-iteration-full-stackcell.final.log 1413
+    /tmp/starta-iteration-packed-type.final.log 1415
+    /tmp/starta-iteration-split-stackcell.final.log 1407
+    ✓ • 0ms
+
+## Activity
+
+    $ svn status; svn diff --summarize; svn help delete | head -25
+    ?       .aws
+    ?       .codex
+    ?       .git
+    D       bugs/loop-element-changes-readonly-array.snl
+    M       dnode.h
+    M       enode.c
+    M       enode.h
+    M       grammar.y
+    M       inputs/clone002.snl
+    M       inputs/clone004.snl
+    M       inputs/err-clone002.snl
+    A       inputs/err-foreach002.snl
+    M       inputs/err-readonly006.snl
+    M       inputs/err-selective017.snl
+    M       inputs/err-selective017b.snl
+    A       inputs/foreach025.snl
+    M       inputs/keywords022.snl
+    M       inputs/push014.snl
+    M       inputs/push014a.snl
+    M       inputs/readonly013.snl
+    A       outputs/out/err-foreach002.out
+    M       outputs/out/err-readonly006.out
+    M       outputs/out/err-selective017.out
+    M       outputs/out/err-selective017b.out
+    A       outputs/out/foreach025.out
+    M       outputs/out/keywords022.out
+    M       outputs/out/push014.out
+    M       outputs/out/push014a.out
+    M       outputs/out/readonly013.out
+    D       bugs/loop-element-changes-readonly-array.snl
+    M       dnode.h
+    M       enode.c
+    M       enode.h
+    M       grammar.y
+    M       inputs/clone002.snl
+    M       inputs/clone004.snl
+    M       inputs/err-clone002.snl
+    A       inputs/err-foreach002.snl
+    M       inputs/err-readonly006.snl
+    M       inputs/err-selective017.snl
+    M       inputs/err-selective017b.snl
+    A       inputs/foreach025.snl
+    M       inputs/keywords022.snl
+    M       inputs/push014.snl
+    M       inputs/push014a.snl
+    M       inputs/readonly013.snl
+    A       outputs/out/err-foreach002.out
+    M       outputs/out/err-readonly006.out
+    M       outputs/out/err-selective017.out
+    M       outputs/out/err-selective017b.out
+    A       outputs/out/foreach025.out
+    M       outputs/out/keywords022.out
+    M       outputs/out/push014.out
+    M       outputs/out/push014a.out
+    M       outputs/out/readonly013.out
+    delete (del, remove, rm): Remove files and directories from version control.
+    usage: 1. delete PATH...
+           2. delete URL...
+    
+      1. Each item specified by a PATH is scheduled for deletion upon
+        the next commit.  Files, and directories that have not been
+        committed, are immediately removed from the working copy
+        unless the --keep-local option is given.
+        PATHs that are, or contain, unversioned or modified items will
+        not be removed unless the --force or --keep-local option is given.
+    
+      2. Each item specified by a URL is deleted from the repository
+        via an immediate commit.
+    
+    Valid options:
+      --force                  : force operation to run
+      -q [--quiet]             : print nothing, or only summary information
+      --targets ARG            : pass contents of file ARG as additional args
+      -m [--message] ARG       : specify log message ARG
+      -F [--file] ARG          : read log message from file ARG
+      --force-log              : force validity of log message source
+      --editor-cmd ARG         : use ARG as external editor
+      --encoding ARG           : treat value as being in charset encoding ARG
+      --with-revprop ARG       : set revision property ARG in new revision
+                                 using the name[=value] format
+    ✓ • 4ms
+
+## Activity
+
+    $ set -e
+        message=$(mktemp /tmp/starta-foreach-message.XXXXXX)
+        targets=$(mktemp /tmp/starta-foreach-targets.XXXXXX)
+        cat > "$message" <<'EOF'
+        Check foreach bindings against array element qualifiers [Codex GPT-6]
+        
+        Preserve the collection's sharing qualifier and combine it with the
+        element declaration when checking a loop binding. Check the copy into
+        the iteration variable and any write-back to the array. Reject writable
+        bindings over readonly elements and allow explicitly readonly bindings
+        to read them without write-back.
+        
+        Check comprehension bindings so readonly references cannot escape through
+        mutable result slots. Move the readonly-parameter reproducer into the
+        regression suite and cover declared and existing loop targets.
+        
+        The packed-type, full-stackcell, and split-stackcell suites passed.
+        EOF
+        svn diff --summarize | awk '{print $2}' > "$targets"
+        test "$(wc -l < "$targets")" -eq 26
+        svn status -q | awk '{print $2}' | diff - "$targets"
+        printf 'Message %s\nTargets %s\n' "$message" "$targets"
+    Message /tmp/starta-foreach-message.IkbAHz
+    Targets /tmp/starta-foreach-targets.GLZNRT
+    ✓ • 0ms
+
+## Assistant
+
+Prepared **“Check foreach bindings against array element qualifiers [Codex GPT-6]”**. The verified target list covers all 26 changes, including the new tests and the deleted reproducer.
+
+Run from the `starta` directory:
+
+```sh
+svn commit --file /tmp/starta-foreach-message.IkbAHz \
+  --targets /tmp/starta-foreach-targets.GLZNRT
+```
+
+[Commit message](/tmp/starta-foreach-message.IkbAHz) · [Target list](/tmp/starta-foreach-targets.GLZNRT)
