@@ -14,11 +14,11 @@ function sff( float x, y ): struct { float apb; float aab }
     return ret;
 }
 
-## . ff( 2.0, 3.0 );
-## 
-## var apb, aab = ff( 2.0, 3.0 );
-## 
-## . apb, aab;
+. ff( 2.0, 3.0 );
+
+var apb, aab = ff( 2.0, 3.0 );
+
+. apb, aab;
 
 var value = sff( 2, 3 );
 
