@@ -2474,7 +2474,7 @@ TNODE *tnode_set_integer_attribute( TNODE *tnode, const char *attr_name,
 	tnode->flags |= TF_IS_REF;
 	return tnode;
     }
-    if( strcmp( attr_name, "immutable" ) == 0 ) {
+    if( strcmp( attr_name, "mutability" ) == 0 ) {
 	tnode->flags |= TF_IS_IMMUTABLE;
 	return tnode;
     }
