@@ -1,0 +1,33 @@
+use std;
+
+type Row = array of int;
+type Rows = array of immutable array of int;
+
+function first (rows : Rows) -> immutable Row
+{
+    return rows[0];
+}
+
+var rows : Rows = new (int[]) [1];
+unaliased owned : int[] = [3, 4];
+immutable row : int[] <- owned;
+rows[0] = row;
+
+immutable result : Row = first(rows);
+. result[1];
+. rows[0][0];
+
+// Row remains a plain array type wherever it is used outside a qualified slot.
+var separate : Row = [5, 6];
+separate[0] = 7;
+. separate[0];
+
+immutable m : array of array of int = [[8]];
+. m[0][0];
+
+class Node {
+    children : array of Node;
+}
+
+var roots : array of Node = [new Node];
+. length(roots);

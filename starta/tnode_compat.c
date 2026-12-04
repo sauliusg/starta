@@ -315,18 +315,14 @@ static int tnode_generic_function_prototypes_match( TNODE *f1, TNODE *f2,
                                                     char *msg, int msglen,
                                                     cexception_t *ex );
 
-static type_flag_t tnode_array_element_qualifier( TNODE *tnode )
+DNODE *tnode_array_element( TNODE *tnode )
 {
-    return tnode->flags &
-        ( TF_ARRAY_ELEMENT_READONLY | TF_ARRAY_ELEMENT_IMMUTABLE |
-          TF_ARRAY_ELEMENT_UNALIASED | TF_ARRAY_ELEMENT_MUTABLE |
-          TF_ARRAY_ELEMENT_LOCAL | TF_ARRAY_ELEMENT_READLOCAL );
+    return tnode ? tnode->array_element : NULL;
 }
 
-static type_flag_t tnode_array_type_qualifier( TNODE *tnode )
+static dnode_flag_t tnode_array_element_qualifier( TNODE *tnode )
 {
-    return tnode->flags &
-        ( TF_ARRAY_READONLY | TF_ARRAY_IMMUTABLE | TF_ARRAY_READLOCAL );
+    return dnode_keyword_flags( tnode_array_element( tnode ));
 }
 
 static int tnode_array_element_types_are_identical(
@@ -343,9 +339,7 @@ static int tnode_array_element_types_are_identical(
             return tnode_types_are_identical( t1, t2, generic_types, ex );
         }
 
-        return tnode_array_type_qualifier( t1 ) ==
-                tnode_array_type_qualifier( t2 ) &&
-            tnode_array_element_qualifier( t1 ) ==
+        return tnode_array_element_qualifier( t1 ) ==
                 tnode_array_element_qualifier( t2 ) &&
             tnode_array_element_types_are_identical(
                 tnode_element_type( t1 ), tnode_element_type( t2 ),
@@ -447,7 +441,7 @@ tnode_check_type_identity( TNODE *t1, TNODE *t2,
     if( t1->name && t2->name ) return 0;
     if( (t1->params.kind == TK_ARRAY && t2->params.kind == TK_ARRAY) ||
 	(t1->params.kind == TK_ADDRESSOF && t2->params.kind == TK_ADDRESSOF) ) {
-	if( t1->element_type == NULL || t2->element_type == NULL ) {
+	if( tnode_element_type( t1 ) == NULL || tnode_element_type( t2 ) == NULL ) {
 	    return 1;
 	} else {
             return tnode_array_element_qualifier( t1 ) ==
@@ -597,7 +591,7 @@ int tnode_types_are_assignment_compatible( TNODE *t1, TNODE *t2,
             ( t1, t2->base_type, generic_types, msg, msglen, ex );
     }
 
-    if( t1->params.kind == TK_ARRAY && t1->element_type == NULL &&
+    if( t1->params.kind == TK_ARRAY && tnode_element_type( t1 ) == NULL &&
         t2->params.kind == TK_DERIVED ) {
         return tnode_types_are_assignment_compatible
             ( t1, t2->base_type, generic_types,
@@ -713,7 +707,7 @@ int tnode_types_are_assignment_compatible( TNODE *t1, TNODE *t2,
     }
 
     if( t1->params.kind == TK_ARRAY && t2->params.kind == TK_ARRAY ) {
-	if( t1->element_type == NULL ) {
+	if( tnode_element_type( t1 ) == NULL ) {
 	    return t2->params.kind == TK_ARRAY;
 	} else {
         if( tnode_array_element_qualifier( t1 ) !=
@@ -1108,6 +1102,11 @@ TNODE *new_tnode_with_concrete_types( TNODE *tnode_with_generics,
 
                     concrete_tnode->element_type = new_tnode_with_concrete_types
                         ( tnode_with_generics->element_type,
+                          generic_table, has_generics, &inner );
+
+
+                    concrete_tnode->array_element = new_dnode_list_with_concrete_types
+                        ( tnode_with_generics->array_element,
                           generic_table, has_generics, &inner );
 
                     concrete_tnode->interfaces = new_tlist_with_concrete_types

@@ -1,30 +1,30 @@
 use std;
 
-var uu : unaliased array of unaliased array of int = [[1, 2], [3, 4]];
-var ui : unaliased array of immutable array of int = [[1, 2], [3, 4]];
-var ur : unaliased array of readonly array of int = [[1, 2], [3, 4]];
-var um : unaliased array of unaliased array of int = [[1, 2], [3, 4]];
-var ul : unaliased array of unaliased array of int = [[1, 2], [3, 4]];
-var iu : immutable array of unaliased array of int = [[1, 2], [3, 4]];
-var ii : immutable array of immutable array of int = [[1, 2], [3, 4]];
-var ir : immutable array of readonly array of int = [[1, 2], [3, 4]];
-var im : immutable array of immutable array of int = [[1, 2], [3, 4]];
-var il : immutable array of immutable array of int = [[1, 2], [3, 4]];
-var ru : readonly array of unaliased array of int = [[1, 2], [3, 4]];
-var ri : readonly array of immutable array of int = [[1, 2], [3, 4]];
-var rr : readonly array of readonly array of int = [[1, 2], [3, 4]];
-var rm : readonly array of readonly array of int = [[1, 2], [3, 4]];
-var rl : readonly array of readonly array of int = [[1, 2], [3, 4]];
-var mu : mutable array of unaliased array of int = [[1, 2], [3, 4]];
-var mi : mutable array of immutable array of int = [[1, 2], [3, 4]];
-var mr : mutable array of readonly array of int = [[1, 2], [3, 4]];
-var mm : mutable array of mutable array of int = [[1, 2], [3, 4]];
-var ml : mutable array of mutable array of int = [[1, 2], [3, 4]];
-var lu : local array of unaliased array of int = [[1, 2], [3, 4]];
-var li : local array of immutable array of int = [[1, 2], [3, 4]];
-var lr : local array of readonly array of int = [[1, 2], [3, 4]];
-var lm : local array of local array of int = [[1, 2], [3, 4]];
-var ll : local array of local array of int = [[1, 2], [3, 4]];
+unaliased uu : array of unaliased array of int = [[1, 2], [3, 4]];
+unaliased ui : array of immutable array of int = [[1, 2], [3, 4]];
+unaliased ur : array of readonly array of int = [[1, 2], [3, 4]];
+unaliased um : array of unaliased array of int = [[1, 2], [3, 4]];
+unaliased ul : array of unaliased array of int = [[1, 2], [3, 4]];
+immutable iu : array of unaliased array of int = [[1, 2], [3, 4]];
+immutable ii : array of immutable array of int = [[1, 2], [3, 4]];
+immutable ir : array of readonly array of int = [[1, 2], [3, 4]];
+immutable im : array of immutable array of int = [[1, 2], [3, 4]];
+immutable il : array of immutable array of int = [[1, 2], [3, 4]];
+readonly ru : array of unaliased array of int = [[1, 2], [3, 4]];
+readonly ri : array of immutable array of int = [[1, 2], [3, 4]];
+readonly rr : array of readonly array of int = [[1, 2], [3, 4]];
+readonly rm : array of readonly array of int = [[1, 2], [3, 4]];
+readonly rl : array of readonly array of int = [[1, 2], [3, 4]];
+mutable mu : array of unaliased array of int = [[1, 2], [3, 4]];
+mutable mi : array of immutable array of int = [[1, 2], [3, 4]];
+mutable mr : array of readonly array of int = [[1, 2], [3, 4]];
+mutable mm : array of mutable array of int = [[1, 2], [3, 4]];
+mutable ml : array of mutable array of int = [[1, 2], [3, 4]];
+local lu : array of unaliased array of int = [[1, 2], [3, 4]];
+local li : array of immutable array of int = [[1, 2], [3, 4]];
+local lr : array of readonly array of int = [[1, 2], [3, 4]];
+local lm : array of local array of int = [[1, 2], [3, 4]];
+local ll : array of local array of int = [[1, 2], [3, 4]];
 
 . uu[1][1] + ui[1][1] + ur[1][1] + um[1][1] + ul[1][1]
   + iu[1][1] + ii[1][1] + ir[1][1] + im[1][1] + il[1][1]
@@ -32,7 +32,7 @@ var ll : local array of local array of int = [[1, 2], [3, 4]];
   + mu[1][1] + mi[1][1] + mr[1][1] + mm[1][1] + ml[1][1]
   + lu[1][1] + li[1][1] + lr[1][1] + lm[1][1] + ll[1][1];
 
-var deep : local readonly array of immutable array of readonly array of int = [[[1, 2], [3, 4]], [[5, 6], [7, 8]]];
+local readonly deep : array of immutable array of readonly array of int = [[[1, 2], [3, 4]], [[5, 6], [7, 8]]];
 . deep[0][0][1];
 
 ui = [[5, 6], [7, 8]];
@@ -40,6 +40,6 @@ ui = [[5, 6], [7, 8]];
 ui[0] = [9, 10];
 . ui[0][1];
 
-var components : mutable array of immutable array of readonly array of int = new array[1] of immutable array of readonly array of int;
+mutable components : array of immutable array of readonly array of int = new array[1] of immutable array of readonly array of int;
 components[0] = [[1, 2], [3, 4]];
 . components[0][1][1];

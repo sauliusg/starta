@@ -1,0 +1,23 @@
+use std;
+
+type Row = array of int;
+type Rows = array of immutable Row;
+
+function first (rows : Rows) -> immutable Row
+{
+    return rows[0];
+}
+
+procedure replace_readonly (readonly rows : Rows; immutable row : Row)
+{
+    rows[0] = row;
+}
+
+var rows : Rows = new (int[]) [1];
+immutable result : Row = first(rows);
+result[0] = 9;
+rows[0][0] = 9;
+
+var allocated = new array[1][1] of immutable array of int;
+var mutable_row : Row = [1, 2];
+allocated[0][0] = mutable_row;

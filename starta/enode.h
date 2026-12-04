@@ -41,6 +41,9 @@ typedef enum {
     
     // Set on for ENODE produced from 'new A' expression
     EF_IS_NEWLY_ALLOCATED_VALUE = 0x4000,
+
+    /* Address of an explicitly immutable slot in a writable array. */
+    EF_IS_REPLACEABLE_IMMUTABLE_SLOT = 0x8000,
 } enode_flag_t;
 
 void dispose_enode( ENODE *volatile *node );
@@ -109,11 +112,8 @@ ENODE *new_enode_guarding_arg( cexception_t *ex );
 
 void enode_append_from_dnode_keyword_flags( ENODE *enode, DNODE *dnode );
 
-void enode_append_to_dnode_keyword_flags( ENODE *enode, DNODE *dnode );
-
 void enode_append_enode_keyword_flags( ENODE *target, ENODE *source );
-void enode_apply_array_type_qualifier( ENODE *enode, TNODE *type );
-void enode_apply_array_element_qualifier( ENODE *enode, TNODE *type );
+void enode_apply_array_element_qualifier( ENODE *enode, dnode_flag_t qualifier );
 
 void enode_reset_all_keyword_flags( ENODE *enode );
 

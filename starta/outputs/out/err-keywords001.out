@@ -1,0 +1,5 @@
+./sl: inputs/err-keywords001.snl(95,26): ERROR, incompatible keywords for assignment to root variable 'p' - 'immutable <- mutable' is not allowed.
+immutable p <- sum (a, b); // fails since the return value of 'sum' is not 'unaliased'.
+                         ^
+./sl: 1 error(s) detected
+

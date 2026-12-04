@@ -1,4 +1,4 @@
-./sl: inputs/err-readonly004.snl(19,9): ERROR, incompatible keywords for assignment to component - 'readonly.component <- unaliased' is not allowed.
+./sl: inputs/err-readonly004.snl(19,9): ERROR, cannot modify readonly value
 m[0] = 5; // ERROR, cannot assign a readonly component
         ^
 ./sl: inputs/err-readonly004.snl(24,6): ERROR, incompatible keywords for assignment to root variable 'a' - 'mutable = readonly' is not allowed.
@@ -7,7 +7,7 @@ a = n; // ERROR, can not assign readonly content to variable 'a'
 ./sl: inputs/err-readonly004.snl(30,38): ERROR, Shared state keywords are not allowed for value type 'int'
 readonly int mm[][] = new int[10][20];
                                      ^
-./sl: inputs/err-readonly004.snl(33,14): ERROR, incompatible keywords for assignment to component - 'readonly.component <- unaliased' is not allowed.
+./sl: inputs/err-readonly004.snl(33,14): ERROR, cannot modify readonly value
 mm[1][1] = 10; // ERROR, can not assign to a readonly component
              ^
 ./sl: inputs/err-readonly004.snl(34,21): ERROR, incompatible keywords for assignment to component - 'readonly.component <- unaliased' is not allowed.

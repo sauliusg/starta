@@ -1,7 +1,7 @@
 //--*- Java -*--
 // Starta compiler tests.
 //
-// Check array type shared state keywords.
+// Check shared state keywords on arrays and their elements.
 //
 
 # We have a large image (say 1000x1000 pixels) as a 2D array
@@ -40,8 +40,8 @@ inline bytecode function last( local readonly m : ref ) : int
 }
 
 procedure supplement_rows (
-          new_image : unaliased array of immutable array of int;
-          old_image : immutable array of immutable array of int
+          unaliased new_image : array of immutable (int[]);
+          immutable old_image : array of immutable (int[])
     ) -> immutable int[][]
 {
     for var i = 0 to last (new_image) {
@@ -58,7 +58,7 @@ procedure supplement_rows (
     }
 
     // immutable return_image : int[][] <- new_image;
-    var return_image : immutable array of array of int <- new_image;
+    immutable return_image : array of array of int <- new_image;
     
     return return_image;
 
@@ -66,7 +66,7 @@ procedure supplement_rows (
     # become immutable on the return (destructive read);
 }
 
-procedure modify (m : local array of int)
+procedure modify (local m : array of int)
 {
     m[0] = 0;
 }
@@ -78,7 +78,6 @@ function modify_some_image_rows (immutable img : int[][])
 # value for this function...
 
 {
-    // local unaliased new_image = new (immutable int[]) [length (img)]; // should also work
     unaliased new_image = new (int[]) [length (img)];
     # Create a new top-level array, the array of rows.
 

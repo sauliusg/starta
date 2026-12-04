@@ -6,4 +6,4 @@ null class Box {
     T value;
 };
 
-type Invalid = Box with (T => readonly array of int);
+type Invalid = Box with (T => array of readonly array of int);

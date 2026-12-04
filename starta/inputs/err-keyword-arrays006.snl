@@ -4,5 +4,5 @@ null class C {
     value : int;
 };
 
-var items : unaliased array of readonly C;
+unaliased items : array of readonly C;
 items[0].value = 1;

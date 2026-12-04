@@ -1,28 +1,28 @@
-./sl: inputs/err-keyword-arrays001.snl(4,26): ERROR, incompatible keywords for assignment to component - 'immutable.component <- unaliased' is not allowed.
+./sl: inputs/err-keyword-arrays001.snl(4,26): ERROR, cannot modify immutable value
 inner_immutable[0][0] = 5;
                          ^
-./sl: inputs/err-keyword-arrays001.snl(8,25): ERROR, incompatible keywords for assignment to component - 'readonly.component <- unaliased' is not allowed.
-inner_readonly[0][0] = 5;
-                        ^
-./sl: inputs/err-keyword-arrays001.snl(10,61): ERROR, inner array keywords must be unaliased, readonly or immutable unless redundant
-var outer_readonly : readonly array of mutable array of int = new int[1][1];
-                                                            ^
+./sl: inputs/err-keyword-arrays001.snl(8,22): ERROR, cannot modify readonly value
+inner_readonly[0][0] ++;
+                     ^
+./sl: inputs/err-keyword-arrays001.snl(10,72): ERROR, inner array keywords must be unaliased, readonly or immutable unless redundant
+readonly outer_readonly : array of mutable array of int = new int[1][1];
+                                                                       ^
 ./sl: inputs/err-keyword-arrays001.snl(11,31): ERROR, incompatible keywords for assignment to component - 'readonly.component <- unaliased' is not allowed.
 outer_readonly[0] = new int[1];
                               ^
-./sl: inputs/err-keyword-arrays001.snl(12,25): ERROR, incompatible keywords for assignment to component - 'readonly.component <- unaliased' is not allowed.
+./sl: inputs/err-keyword-arrays001.snl(12,25): ERROR, cannot modify readonly value
 outer_readonly[0][0] = 5;
                         ^
-./sl: inputs/err-keyword-arrays001.snl(15,11): ERROR, incompatible keywords for assignment to component - 'immutable.component <- unaliased' is not allowed.
+./sl: inputs/err-keyword-arrays001.snl(15,11): ERROR, cannot modify immutable value
 row[0] = 5;
           ^
-./sl: inputs/err-keyword-arrays001.snl(18,54): ERROR, inner array keywords must be unaliased, readonly or immutable unless redundant
-var unique : unaliased array of mutable array of int = source;
-                                                     ^
-./sl: inputs/err-keyword-arrays001.snl(18,62): ERROR, incompatible keywords for assignment to root variable 'unique' - 'unaliased = mutable' is not allowed.
-var unique : unaliased array of mutable array of int = source;
-                                                             ^
-./sl: inputs/err-keyword-arrays001.snl(21,31): ERROR, incompatible keywords for assignment to component - 'local readonly.component <- unaliased' is not allowed.
+./sl: inputs/err-keyword-arrays001.snl(18,58): ERROR, inner array keywords must be unaliased, readonly or immutable unless redundant
+unaliased unique : array of mutable array of int = source;
+                                                         ^
+./sl: inputs/err-keyword-arrays001.snl(18,58): ERROR, incompatible keywords for assignment to root variable 'unique' - 'unaliased = mutable' is not allowed.
+unaliased unique : array of mutable array of int = source;
+                                                         ^
+./sl: inputs/err-keyword-arrays001.snl(21,31): ERROR, incompatible keywords for assignment to component - 'immutable.component <- unaliased' is not allowed.
 local_readonly[0] = new int[1];
                               ^
 ./sl: 9 error(s) detected

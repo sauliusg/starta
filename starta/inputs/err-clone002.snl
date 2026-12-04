@@ -43,7 +43,7 @@ m[0].chemtype = "Se";
 function f( m : array of double ) : double
 begin
     var sum : double;
-    foreach var element in m do
+    foreach readonly element in m do
         sum += element
     enddo;
     return sum

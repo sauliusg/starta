@@ -1,16 +1,16 @@
 use std;
 
-var uu : unaliased array of unaliased array of int = [[1, 2], [3, 4]];
-var um : unaliased array of unaliased array of int = [[1, 2], [3, 4]];
-var ul : unaliased array of unaliased array of int = [[1, 2], [3, 4]];
-var iu : immutable array of unaliased array of int = [[1, 2], [3, 4]];
-var ru : readonly array of unaliased array of int = [[1, 2], [3, 4]];
-var mu : mutable array of unaliased array of int = [[1, 2], [3, 4]];
-var mm : mutable array of mutable array of int = [[1, 2], [3, 4]];
-var ml : mutable array of mutable array of int = [[1, 2], [3, 4]];
-var lu : local array of unaliased array of int = [[1, 2], [3, 4]];
-var lm : local array of local array of int = [[1, 2], [3, 4]];
-var ll : local array of local array of int = [[1, 2], [3, 4]];
+unaliased uu : array of unaliased array of int = [[1, 2], [3, 4]];
+unaliased um : array of unaliased array of int = [[1, 2], [3, 4]];
+unaliased ul : array of unaliased array of int = [[1, 2], [3, 4]];
+immutable iu : array of unaliased array of int = [[1, 2], [3, 4]];
+readonly ru : array of unaliased array of int = [[1, 2], [3, 4]];
+mutable mu : array of unaliased array of int = [[1, 2], [3, 4]];
+mutable mm : array of mutable array of int = [[1, 2], [3, 4]];
+mutable ml : array of mutable array of int = [[1, 2], [3, 4]];
+local lu : array of unaliased array of int = [[1, 2], [3, 4]];
+local lm : array of local array of int = [[1, 2], [3, 4]];
+local ll : array of local array of int = [[1, 2], [3, 4]];
 
 . uu[0][0] + uu[0][1] + uu[1][0] + uu[1][1];
 . um[0][0] + um[0][1] + um[1][0] + um[1][1];

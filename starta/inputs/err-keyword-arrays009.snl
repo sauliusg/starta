@@ -1,17 +1,17 @@
 use std;
 
 var shared : int[][] = [[1, 2]];
-var frozen : immutable array of immutable array of int <- shared;
+immutable frozen : array of immutable array of int <- shared;
 
 unaliased owned : int[][] = [[3, 4]];
-var copied : unaliased array of immutable array of int = owned;
+unaliased copied : array of immutable array of int = owned;
 
 unaliased borrowed : array of readonly array of int = [[5, 6]];
-var frozen_borrowed : immutable array of immutable array of int <- borrowed;
+immutable frozen_borrowed : array of immutable array of int <- borrowed;
 
 immutable image : int[][] = [[7, 8]];
 image[0] = [9, 10];
 
-var rows : unaliased array of immutable array of int = new (int[]) [1];
+unaliased rows : array of immutable array of int = new (int[]) [1];
 var row : int[] = [11, 12];
 rows[0] = row;

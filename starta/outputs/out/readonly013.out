@@ -1,8 +1,11 @@
-./sl: inputs/readonly013.snl(9,12): ERROR, incompatible keywords for assignment to component - 'readonly.component <- unaliased' is not allowed.
+./sl: inputs/readonly013.snl(9,12): ERROR, cannot modify readonly value
 m[0] = -234;
            ^
 ./sl: inputs/readonly013.snl(13,7): ERROR, may not increment readonly variable 'e'
     e ++;
       ^
-./sl: 2 error(s) detected
+./sl: inputs/readonly013.snl(14,10): ERROR, cannot assign to readonly loop variable 'e'
+    e = 0;
+         ^
+./sl: 3 error(s) detected
 

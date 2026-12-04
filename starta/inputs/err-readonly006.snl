@@ -2,9 +2,7 @@
 // Compiler tests
 //
 //
-// Test import of modules (only module name is imported, not the names
-// it provides -- these must be mentioned explicitely with the package
-// name when used.
+// Test readonly function parameters and loop iteration variables.
 //
 
 use * from std;
@@ -14,7 +12,7 @@ var m, n = new double[200], [ 10.0D, 20.0D, 30.0D ];
 function f( m : array of double ) : double
 begin
     var sum : double;
-    foreach var element in m do
+    foreach readonly element in m do
         sum += element
     enddo;
     return sum
@@ -27,9 +25,12 @@ begin
     var sum : double;
     foreach var element in m do
         sum += element;
-        element = 0; // TODO: Fix this, should not be allowed
+        element = 0;
     enddo;
     
     return sum
 end;
 
+. f2 ( n );
+. n [0];
+. n [1];

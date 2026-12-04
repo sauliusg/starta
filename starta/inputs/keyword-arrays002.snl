@@ -5,19 +5,19 @@ null class C {
 };
 
 null class FieldCases {
-    owned : unaliased array of C;
-    shared_readonly : readonly array of C;
-    frozen : immutable array of C;
+    unaliased owned : array of C;
+    readonly shared_readonly : array of C;
+    immutable frozen : array of C;
     inherited : array of C;
 };
 
-var items : unaliased array of readonly C;
+unaliased items : array of readonly C;
 
-var redundant_mutable : mutable array of mutable array of int;
+mutable redundant_mutable : array of mutable array of int;
 var omitted_mutable : array of array of int;
-var redundant_unaliased : unaliased array of unaliased array of int;
-var inherited_unaliased : unaliased array of array of int;
-local readonly unaliased_copy : local readonly array of unaliased array of int;
+unaliased redundant_unaliased : array of unaliased array of int;
+unaliased inherited_unaliased : array of array of int;
+local readonly unaliased_copy : array of unaliased array of int;
 
 redundant_mutable = omitted_mutable;
 omitted_mutable = redundant_mutable;

@@ -8,8 +8,8 @@ ro var m = new llong[10];
 
 m[0] = -234;
 
-foreach var e in m do
+foreach readonly e in m do
     . e;
     e ++;
-    e = 0; // TODO: Fix this, should not be allowed
+    e = 0;
 enddo

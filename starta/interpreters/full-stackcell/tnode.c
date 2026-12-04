@@ -80,6 +80,7 @@ void delete_tnode( TNODE *tnode )
 	delete_dnode( tnode->return_vals );
 	delete_tnode( tnode->base_type );
 	delete_tnode( tnode->element_type );
+	delete_dnode( tnode->array_element );
 	delete_tnode( tnode->generic_type );
 	delete_tnode( tnode->concrete_type );
         delete_tlist( tnode->interfaces );
@@ -110,6 +111,7 @@ void tnode_traverse_rcount2( TNODE *tnode )
     tlist_traverse_tnodes_and_set_rcount2( tnode->interfaces );
     tnode_traverse_rcount2( tnode->base_type );
     tnode_traverse_rcount2( tnode->element_type );
+    dnode_traverse_rcount2( tnode->array_element );
     
     dnode_traverse_rcount2( tnode->fields );
     dnode_traverse_rcount2( tnode->operators );
@@ -143,6 +145,7 @@ void tnode_mark_accessible( TNODE *tnode )
     tlist_traverse_tnodes_and_mark_accessible( tnode->interfaces );
     tnode_mark_accessible( tnode->base_type );
     tnode_mark_accessible( tnode->element_type );
+    dnode_mark_accessible( tnode->array_element );
     
     dnode_mark_accessible( tnode->fields );
     dnode_mark_accessible( tnode->operators );
@@ -236,6 +239,7 @@ TNODE* tnode_break_cycles( TNODE *tnode )
         tnode_break_cycles( tnode->element_type );
         dispose_tnode( &tnode->base_type );
         dispose_tnode( &tnode->element_type );
+        dispose_dnode( &tnode->array_element );
 
         tlist_break_cycles( tnode->interfaces );
         dispose_tlist( &tnode->interfaces );
@@ -298,6 +302,7 @@ TNODE *tnode_shallow_copy( TNODE *dst, TNODE *src )
     dst_serno = dst->serno;
 #endif
     dst_element = dst->element_type;
+    delete_dnode( dst->array_element );
     /* The field dst->base_type is simply copied along with all other
        fields, but wee need to delete it first, in case something is
        allocated there:. */
@@ -545,6 +550,9 @@ TNODE *new_tnode_derived( TNODE *volatile *base, cexception_t *ex )
 	assert( node != *base );
 	if( *base ) {
 	    node->element_type = share_tnode( (*base)->element_type );
+	    if( (*base)->array_element ) {
+	        node->array_element = clone_dnode( (*base)->array_element, &inner );
+	    }
 	    node->params.size = (*base)->params.size;
 	    node->params.nrefs = (*base)->params.nrefs;
 	    /* (*base)->rcount is skipped, of cource ;-) */
@@ -656,6 +664,9 @@ TNODE *copy_unnamed_tnode( TNODE *tnode, cexception_t *ex )
 	copy->flags = tnode->flags;
         /* tnode->name is not copied */
         copy->element_type = share_tnode( tnode->element_type );
+        if( tnode->array_element ) {
+            copy->array_element = clone_dnode( tnode->array_element, &inner );
+        }
         copy->params.size = tnode->params.size;
         copy->params.nrefs = tnode->params.nrefs;
         /* tnode->rcount is skipped, of cource ;-) */
@@ -688,6 +699,16 @@ TNODE *new_tnode_array( TNODE *element_type,
 			cexception_t *ex )
 {
     TNODE * volatile tnode = new_tnode( ex );
+
+    cexception_t inner;
+
+    cexception_guard( inner ) {
+        tnode->array_element = new_dnode( &inner );
+    }
+    cexception_catch {
+        delete_tnode( tnode );
+        cexception_reraise( inner, ex );
+    }
 
     tnode->params.kind = TK_ARRAY;
     tnode_insert_element_type( tnode, &element_type );
@@ -1166,22 +1187,25 @@ TNODE *new_tnode_implementation( TNODE *generic_tnode,
 	return NULL; // control should not reach this point
     } else if( generic_tnode->params.kind == TK_ARRAY &&
                !generic_tnode->name ) {
-	cexception_t inner;
-	TNODE *volatile element_tnode =
-	    new_tnode_implementation( generic_tnode->element_type,
-				      generic_types, ex );
-	cexception_guard( inner ) {
-	    TNODE *array_type =
-		new_tnode_array( element_tnode, 
-                                 share_tnode( generic_tnode ),
-                                 &inner );
-            return array_type;
-	}
-	cexception_catch {
-	    delete_tnode( element_tnode );
-	    cexception_reraise( inner, ex );
-	}
-	return NULL; // control should not reach this point
+        cexception_t inner;
+        TNODE *volatile element_tnode = NULL;
+        TNODE *volatile base_type = share_tnode( generic_tnode );
+        TNODE *array_type;
+
+        cexception_guard( inner ) {
+            element_tnode = new_tnode_implementation(
+                tnode_element_type( generic_tnode ), generic_types, &inner );
+            array_type = new_tnode_array( element_tnode, base_type, &inner );
+        }
+        cexception_catch {
+            delete_tnode( element_tnode );
+            delete_tnode( base_type );
+            cexception_reraise( inner, ex );
+        }
+
+        dnode_copy_flags( array_type->array_element,
+                          dnode_keyword_flags( generic_tnode->array_element ));
+        return array_type;
     } else {
         return share_tnode( generic_tnode );
     }
@@ -1735,8 +1759,9 @@ void tnode_print_indent( TNODE *tnode, int indent )
     printf( "size = %zd ", tnode->params.size );
     printf( "%s ", tnode->name ? tnode->name : "-" );
     putchar( '\n' );
-    if( tnode->element_type )
-        tnode_print_indent( tnode->element_type, indent+3 );
+    if( tnode_element_type( tnode )) {
+        tnode_print_indent( tnode_element_type( tnode ), indent+3 );
+    }
 }
 
 static TNODE *tnode_insert_single_enum_value( TNODE* tnode, DNODE *field )
@@ -2138,7 +2163,11 @@ TNODE *tnode_first_interface( TNODE *class_tnode )
 }
 
 TNODE *tnode_element_type( TNODE *tnode )
-    { assert( tnode ); return tnode->element_type; }
+{
+    assert( tnode );
+    return tnode->array_element ? dnode_type( tnode->array_element ) :
+        tnode->element_type;
+}
 
 TNODE *tnode_generic_type( TNODE *tnode )
     { assert( tnode ); return tnode->generic_type; }
@@ -2180,7 +2209,7 @@ void tnode_insert_element_type (TNODE *tnode,
     if( !*element_type )
 	return;
 
-    assert( !tnode->element_type || 
+    assert( !tnode_element_type( tnode ) ||
 	    (tnode->params.kind == TK_COMPOSITE &&
 	     (tnode->element_type->params.kind == TK_PLACEHOLDER ||
               tnode->element_type->params.kind == TK_NOMINAL)));
@@ -2231,7 +2260,11 @@ void tnode_insert_element_type (TNODE *tnode,
 	delete_tnode( tnode->element_type );
     }
 
-    tnode->element_type = *element_type;
+    if( tnode->array_element ) {
+        dnode_replace_type( tnode->array_element, *element_type );
+    } else {
+        tnode->element_type = *element_type;
+    }
 
     if( (*element_type)->params.kind == TK_GENERIC ||
         tnode_has_generic_type( *element_type )) {
@@ -2261,10 +2294,10 @@ void tnode_append_element_type (TNODE *tnode,
         tnode_set_flags( tnode, TF_HAS_GENERIC_FIELD );
     }
     
-    if( !tnode->element_type ) {
+    if( !tnode_element_type( tnode )) {
 	tnode_insert_element_type( tnode, element_type );
     } else {
-	tnode_append_element_type( tnode->element_type, element_type );
+	tnode_append_element_type( tnode_element_type( tnode ), element_type );
     }
 }
 
@@ -2304,7 +2337,7 @@ int tnode_has_placeholder_element( TNODE *tnode )
         if( tnode->params.kind == TK_PLACEHOLDER ||
             tnode->params.kind == TK_NOMINAL )
             return 1;
-        tnode = tnode->element_type;
+        tnode = tnode_element_type( tnode );
     }
     return 0;
 }

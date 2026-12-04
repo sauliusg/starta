@@ -1,30 +1,30 @@
 use std;
 
-var uu : unaliased array of unaliased array of int = new int[2][3];
-var ui : unaliased array of immutable array of int = new int[2][3];
-var ur : unaliased array of readonly array of int = new int[2][3];
-var um : unaliased array of unaliased array of int = new int[2][3];
-var ul : unaliased array of unaliased array of int = new int[2][3];
-var iu : immutable array of unaliased array of int = new int[2][3];
-var ii : immutable array of immutable array of int = new int[2][3];
-var ir : immutable array of readonly array of int = new int[2][3];
-var im : immutable array of immutable array of int = new int[2][3];
-var il : immutable array of immutable array of int = new int[2][3];
-var ru : readonly array of unaliased array of int = new int[2][3];
-var ri : readonly array of immutable array of int = new int[2][3];
-var rr : readonly array of readonly array of int = new int[2][3];
-var rm : readonly array of readonly array of int = new int[2][3];
-var rl : readonly array of readonly array of int = new int[2][3];
-var mu : mutable array of unaliased array of int = new int[2][3];
-var mi : mutable array of immutable array of int = new int[2][3];
-var mr : mutable array of readonly array of int = new int[2][3];
-var mm : mutable array of mutable array of int = new int[2][3];
-var ml : mutable array of mutable array of int = new int[2][3];
-var lu : local array of unaliased array of int = new int[2][3];
-var li : local array of immutable array of int = new int[2][3];
-var lr : local array of readonly array of int = new int[2][3];
-var lm : local array of local array of int = new int[2][3];
-var ll : local array of local array of int = new int[2][3];
+unaliased uu : array of unaliased array of int = new int[2][3];
+unaliased ui : array of immutable array of int = new int[2][3];
+unaliased ur : array of readonly array of int = new int[2][3];
+unaliased um : array of unaliased array of int = new int[2][3];
+unaliased ul : array of unaliased array of int = new int[2][3];
+immutable iu : array of unaliased array of int = new int[2][3];
+immutable ii : array of immutable array of int = new int[2][3];
+immutable ir : array of readonly array of int = new int[2][3];
+immutable im : array of immutable array of int = new int[2][3];
+immutable il : array of immutable array of int = new int[2][3];
+readonly ru : array of unaliased array of int = new int[2][3];
+readonly ri : array of immutable array of int = new int[2][3];
+readonly rr : array of readonly array of int = new int[2][3];
+readonly rm : array of readonly array of int = new int[2][3];
+readonly rl : array of readonly array of int = new int[2][3];
+mutable mu : array of unaliased array of int = new int[2][3];
+mutable mi : array of immutable array of int = new int[2][3];
+mutable mr : array of readonly array of int = new int[2][3];
+mutable mm : array of mutable array of int = new int[2][3];
+mutable ml : array of mutable array of int = new int[2][3];
+local lu : array of unaliased array of int = new int[2][3];
+local li : array of immutable array of int = new int[2][3];
+local lr : array of readonly array of int = new int[2][3];
+local lm : array of local array of int = new int[2][3];
+local ll : array of local array of int = new int[2][3];
 
 . uu[1][2] + ui[1][2] + ur[1][2] + um[1][2] + ul[1][2]
   + iu[1][2] + ii[1][2] + ir[1][2] + im[1][2] + il[1][2]
@@ -36,12 +36,12 @@ ui = new int[2][3];
 ui[0] = new int[3];
 . ui[0][2];
 
-var deep : local readonly array of immutable array of readonly array of int = new int[2][3][4];
+local readonly deep : array of immutable array of readonly array of int = new int[2][3][4];
 . deep[1][2][3];
 
-var alternative : immutable array of readonly array of int = new array[2][3] of int;
+immutable alternative : array of readonly array of int = new array[2][3] of int;
 . alternative[1][2];
 
-var components : mutable array of immutable array of readonly array of int = new array[1] of immutable array of readonly array of int;
+mutable components : array of immutable array of readonly array of int = new array[1] of immutable array of readonly array of int;
 components[0] = new int[2][3];
 . components[0][1][2];

@@ -1,0 +1,13 @@
+saulius@debian13 starta/ $ codex
+Disconnected from this task. Any running work continues.
+To reconnect, run:
+  codex resume 01a1f8d0-c83d-7a60-9e87-6c2eb7f72ea3
+Stop the current turn: run codex agents, select this task, and press x.
+Token usage so far: total=61,140 input=58,890 (+ 560,256 cached) output=2,250 (reasoning 36)
+saulius@debian13 starta/ $ fg
+codex resume 01a1f8d0-c83d-7a60-9e87-6c2eb7f72ea3
+Disconnected from this task. Any running work continues.
+To reconnect, run:
+  codex resume 01a1f8d0-c83d-7a60-9e87-6c2eb7f72ea3
+Stop the current turn: run codex agents, select this task, and press x.
+Token usage so far: total=251,995 input=227,132 (+ 7,979,008 cached) output=24,863 (reasoning 6,802)

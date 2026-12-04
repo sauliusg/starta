@@ -1,4 +1,4 @@
-./sl: inputs/err-closure001.snl(13,12): ERROR, incompatible keywords for assignment to component - 'readonly.component <- unaliased' is not allowed.
+./sl: inputs/err-closure001.snl(13,12): ERROR, cannot modify readonly value
   lambda.a ++;
            ^
 ./sl: 1 error(s) detected

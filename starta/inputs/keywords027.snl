@@ -23,36 +23,35 @@ use std;
 
 // Thes use cases of such parameters are shown below:
 
-// A procedure that calculates a dot product; it uses pre-allocated
+// A procedure that calculates a vector sum; it uses pre-allocated
 // memory for efficiency. NB: this procedure will also work correctly
 // when the output and the input arrays are all the same!
 
 // Without the simultaneous "local" and "readonly" keywords on it's
-// 'a' and 'b' arguments the procedure "dot_product" will not be able
+// 'a' and 'b' arguments the procedure "vector_sum" will not be able
 // to accept either "local" and "unaliased" or "immutable" actual
 // parameters:
 
-procedure dot_product (local result : float[]; readonly a, b : float[])
+procedure vector_sum (local result : float[]; local readonly a, b : float[])
 {
     // requires:
     assert (length(a) == length (b));
     assert (length(a) == length (result));
 
     for var i = 0 to last (a) do
-        result [i] = a [i] * b [i];
+        result [i] = a [i] + b [i];
     enddo;
 }
 
-
-procedure dot_in_place (local a : float[]; readonly b : float[])
+procedure sum_in_place (local a : float[]; local readonly b : float[])
 {
-    dot_product (a, a, b);
+    vector_sum (a, a, b);
 }
 
-function dot (readonly a, b : float[]) -> unaliased float[]
+function sum (local readonly a, b : float[]) -> unaliased float[]
 {
     unaliased r = new float [length (a)];
-    dot_product (r, a, b);
+    vector_sum (r, a, b);
     return r;
 }
 
@@ -74,27 +73,26 @@ unaliased r = new float [3];
 unaliased a = [10.0, 20.0, 30.0];
 unaliased b = [3.0, 0.0, 4.0];
 
-readonly x = a;
+readonly x = a[];
 
-dot_product (r, a, b);
+vector_sum (r, a, b);
 
 . r;
 
 . "====";
 
-// var y = a[]; fails – but it should not.
+var yy = a[]; // OK
 mutable y = clone (a, 1);
 
 . y;
 
-dot_in_place (y, b);
+sum_in_place (y, b);
 
 . y;
 
 . "====";
 
-immutable p <- dot (a, b); // should fail when return value is a default ("mutable") but doesn't;
-                           // should allow '=' from a function returning "unaliased";
+immutable p <- sum (a, b); // would fail if the return value of 'sum' where not 'unaliased'.
 
-. dot (y, a);
-. dot (b, a);
+. sum (y, a);
+. sum (b, a);

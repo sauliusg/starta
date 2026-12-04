@@ -22,4 +22,6 @@ Check the baseline with `make tests` and `make failed` before editing. Resolve f
 
 ## Commits and Review
 
-This checkout uses Subversion. Keep commits focused and review them with `svn status` and `svn diff`. In a review request, describe the behavior change, include a reproducer or related issue when available, and report the test commands and results.
+This checkout uses Subversion. Keep commits focused and review them with `svn status` and `svn diff`. Start the log message with a concise description of the change. Recent entries often use an opening such as “Adding a test for…” or “Fixing type compatibility…” Add the reason or observable effect when it helps explain the change. For merges, name the source branch and destination, and record which interpreter variants were tested when relevant (see r5061).
+
+In a review request, describe the behavior change, include a reproducer or related issue when available, and report the test commands and results.

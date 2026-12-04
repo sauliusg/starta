@@ -68,18 +68,6 @@ typedef enum {
                                     TF_HAS_GENERIC_FILEDS flag can not
                                     be used for variables on the
                                     global (0) scope..*/
-    TF_ARRAY_READONLY  = 0x4000,
-    TF_ARRAY_IMMUTABLE = 0x8000,
-    TF_ARRAY_UNALIASED = 0x10000,
-    TF_ARRAY_MUTABLE   = 0x20000,
-    TF_ARRAY_LOCAL     = 0x40000,
-    TF_ARRAY_READLOCAL = 0x80000,
-    TF_ARRAY_ELEMENT_READONLY  = 0x100000,
-    TF_ARRAY_ELEMENT_IMMUTABLE = 0x200000,
-    TF_ARRAY_ELEMENT_UNALIASED = 0x400000,
-    TF_ARRAY_ELEMENT_MUTABLE   = 0x800000,
-    TF_ARRAY_ELEMENT_LOCAL     = 0x1000000,
-    TF_ARRAY_ELEMENT_READLOCAL = 0x2000000,
     last_TYPE_FLAG
 } type_flag_t;
 
@@ -340,6 +328,9 @@ TNODE *tnode_insert_base_type( TNODE *tnode, TNODE *volatile *base_type );
 TNODE *tnode_insert_interfaces( TNODE *tnode, TLIST *interfaces );
 TNODE *tnode_first_interface( TNODE *class_tnode );
 TNODE *tnode_element_type( TNODE *tnode );
+
+/* Borrowed declaration for an array slot. Its type may still be unknown. */
+DNODE *tnode_array_element( TNODE *tnode );
 TNODE *tnode_generic_type( TNODE *tnode );
 TNODE *tnode_concrete_type( TNODE *tnode );
 

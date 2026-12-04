@@ -1,5 +1,5 @@
-./sl: inputs/err-keyword-arrays005.snl(9,52): ERROR, array keywords are not allowed in generic type bindings
-type Invalid = Box with (T => readonly array of int);
-                                                   ^
+./sl: inputs/err-keyword-arrays005.snl(9,61): ERROR, array keywords are not allowed in generic type bindings
+type Invalid = Box with (T => array of readonly array of int);
+                                                            ^
 ./sl: 1 error(s) detected
 
