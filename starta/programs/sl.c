@@ -302,8 +302,8 @@ int main( int argc, char *argv[], char *env[] )
       exit(1);
   }
 
-  if( only_compile.value.bool && !verbose.present ) {
-      verbose.value.bool = 1;
+  if( only_compile.value.b && !verbose.present ) {
+      verbose.value.b = 1;
   }
 
 #if 0
@@ -340,7 +340,7 @@ int main( int argc, char *argv[], char *env[] )
   }
 
   cexception_guard( inner ) {
-      if( !use_environment.present || use_environment.value.bool == 1 ) {
+      if( !use_environment.present || use_environment.value.b == 1 ) {
           push_environment_paths( &include_paths, "SL_INCLUDE_PATHS", &inner );
       }
 
@@ -365,10 +365,10 @@ int main( int argc, char *argv[], char *env[] )
 	  if( debug.present && strstr(debug.value.s, "dump") != NULL ) {
 	      thrcode_dump( code );
 	  }
-	  if( !only_compile.value.bool ) {
+	  if( !only_compile.value.b ) {
 	      interpret( code, i - 1, files, env, &inner );
           } else {
-              if( verbose.value.bool ) {
+              if( verbose.value.b ) {
                   printf( "%s: '%s' -- OK\n", progname, files[0] );
               }
           }
@@ -397,10 +397,10 @@ int main( int argc, char *argv[], char *env[] )
 	  if( debug.present && strstr(debug.value.s, "dump") != NULL ) {
 	      thrcode_dump( code );
 	  }
-	  if( !only_compile.value.bool ) {
+	  if( !only_compile.value.b ) {
 	      interpret( code, i - 1, files, env, &inner );
           } else {
-              if( verbose.value.bool ) {
+              if( verbose.value.b ) {
                   printf( "%s: '%s' -- OK\n", progname, files[0] );
               }
           }
@@ -423,10 +423,10 @@ int main( int argc, char *argv[], char *env[] )
 	      if( debug.present && strstr(debug.value.s, "dump") != NULL ) {
 		  thrcode_dump( code );
 	      }
-	      if( !only_compile.value.bool ) {
+	      if( !only_compile.value.b ) {
 		  interpret( code, 0/*argc*/, files, env, &inner );
 	      } else {
-                  if( verbose.value.bool ) {
+                  if( verbose.value.b ) {
                       printf( "%s: '%s' syntax OK\n", progname, files[i] );
                   }
               }
